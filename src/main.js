@@ -55,12 +55,11 @@ shortcuts.forEach((shortcut, index) => {
   key.className = 'key ' + (black ? 'black' : 'white')
   key.style.setProperty('--position', whiteCount)
   if (!black) whiteCount++
-  key.setAttribute('aria-label', noteName(note, true))
   key.setAttribute('aria-keyshortcuts', shortcut)
   key.setAttribute('aria-pressed', 'false')
 
   const label = document.createElement('span')
-  label.textContent = noteName(note)
+  label.textContent = noteName(note, true)
   const hint = document.createElement('kbd')
   hint.textContent = shortcut
   key.append(label, hint)
@@ -68,8 +67,9 @@ shortcuts.forEach((shortcut, index) => {
     if (event.button !== 0) return
     event.preventDefault()
     wakeAudio()
+    key.focus({ preventScroll: true })
     if (hold.getAttribute('aria-pressed') === 'true') {
-      toggleNote(note)
+      if (key.hasPointerCapture(event.pointerId)) key.releasePointerCapture(event.pointerId)
       return
     }
     key.setPointerCapture(event.pointerId)
@@ -84,7 +84,7 @@ shortcuts.forEach((shortcut, index) => {
     })
   }
   key.addEventListener('click', event => {
-    if (event.detail !== 0) return
+    if (event.detail !== 0 && hold.getAttribute('aria-pressed') !== 'true') return
     wakeAudio()
     hold.setAttribute('aria-pressed', 'true')
     toggleNote(note)
@@ -100,14 +100,15 @@ hold.addEventListener('click', () => {
 })
 
 const keyCodes = new Map(shortcuts.map((letter, index) => ['Key' + letter, 60 + index]))
-window.addEventListener('keydown', event => {
+keyboard.addEventListener('keydown', event => {
   if (!keyCodes.has(event.code) || event.ctrlKey || event.altKey || event.metaKey) return
-  if (event.target instanceof HTMLElement &&
-      (event.target.isContentEditable || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName))) return
   event.preventDefault()
   if (event.repeat) return
   wakeAudio()
   notes.start('key:' + event.code, keyCodes.get(event.code))
+})
+keyboard.addEventListener('focusout', event => {
+  if (!keyboard.contains(event.relatedTarget)) notes.clear('key:')
 })
 window.addEventListener('keyup', event => {
   if (keyCodes.has(event.code)) notes.stop('key:' + event.code)
@@ -148,21 +149,22 @@ function syncMidi(access) {
 }
 
 connect.addEventListener('click', async () => {
+  if (connect.getAttribute('aria-disabled') === 'true') return
   if (!navigator.requestMIDIAccess) {
     midiStatus.textContent = 'MIDI is unavailable in this browser'
     return
   }
   wakeAudio()
-  connect.disabled = true
+  connect.setAttribute('aria-disabled', 'true')
   midiStatus.textContent = 'Connecting…'
   try {
     const access = await navigator.requestMIDIAccess({ sysex: false })
     syncMidi(access)
     access.addEventListener('statechange', () => syncMidi(access))
-    connect.hidden = true
+    connect.textContent = 'MIDI enabled'
   } catch {
     midiStatus.textContent = 'Couldn’t access MIDI'
-    connect.disabled = false
+    connect.removeAttribute('aria-disabled')
   }
 })
 

@@ -1,9 +1,42 @@
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   font-family: system-ui, sans-serif;
-  background: #f4f0e7;
-  color: #202a24;
-  --green: #175b44;
+  background: var(--page);
+  color: var(--ink);
+  --page: #f4f0e7;
+  --ink: #202a24;
+  --muted: #47564c;
+  --surface: #fffdf8;
+  --accent: #175b44;
+  --accent-ink: #fff;
+  --focus-light: #fff;
+  --focus-dark: #101712;
+  --control-border: #65766b;
+  --key-divider: #27322c;
+  --white-key: #fffdf8;
+  --white-key-ink: #202a24;
+  --white-key-active: #a9d8bc;
+  --black-key: #27322c;
+  --black-key-ink: #fffdf8;
+  --black-key-active: #216e53;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #151d19;
+    --ink: #f2f3ec;
+    --muted: #b7c5ba;
+    --surface: #242f29;
+    --accent: #a9d8bc;
+    --accent-ink: #17291f;
+    --control-border: #849a8c;
+    --key-divider: #141e19;
+    --white-key: #c8d1c9;
+    --white-key-ink: #17251c;
+    --white-key-active: #8fcea8;
+    --black-key: #293a31;
+    --black-key-active: #287455;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -16,26 +49,37 @@ h2 {
   line-height: 1.08;
   letter-spacing: -0.065em;
   margin: 0;
-  color: var(--green);
+  color: var(--accent);
 }
 h2.idle { color: inherit; }
 #notes {
   margin: 0.65rem 0 0;
   min-height: 1.5em;
   overflow-wrap: anywhere;
-  color: #47564c;
+  color: var(--muted);
+}
+#piano-help {
+  margin: 0 0 0.85rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 #keyboard {
   position: relative;
   height: clamp(11rem, 36vw, 19rem);
-  background: #27322c;
+  background: var(--key-divider);
   border-radius: 0.7rem;
-  box-shadow: 0 0.35rem 0 #27322c;
+  box-shadow: 0 0.35rem 0 var(--key-divider);
   isolation: isolate;
-  touch-action: none;
+  touch-action: pinch-zoom;
 }
 button { font: inherit; cursor: pointer; }
-button:focus-visible { outline: 3px solid #b85522; outline-offset: 2px; z-index: 3; }
+button:focus-visible {
+  outline: 2px solid var(--focus-dark);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-light), 0 0 0 6px var(--focus-light);
+}
+.black:focus-visible { z-index: 2; }
 .key {
   position: absolute;
   top: 0;
@@ -45,49 +89,71 @@ button:focus-visible { outline: 3px solid #b85522; outline-offset: 2px; z-index:
   justify-content: flex-end;
   gap: 0.2rem;
   padding: 0 0 0.7rem;
-  border: 1px solid #27322c;
+  border: 1px solid var(--key-divider);
   user-select: none;
   -webkit-user-select: none;
-  font-size: clamp(0.7rem, 2vw, 1rem);
+  font-size: clamp(0.7rem, 0.5rem + 1vw, 1rem);
   font-weight: 650;
 }
+.key::before {
+  content: "";
+  display: block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border: 0.225rem solid currentColor;
+  border-radius: 50%;
+  visibility: hidden;
+}
+.key.active::before { visibility: visible; }
 .key kbd { font: inherit; font-size: 0.75em; font-weight: 450; }
 .white {
   left: calc(var(--position) * 12.5%);
   width: 12.5%;
   height: 100%;
   border-radius: 0 0 0.6rem 0.6rem;
-  background: #fffdf8;
-  color: #202a24;
+  background: var(--white-key);
+  color: var(--white-key-ink);
 }
 .white:first-child { border-top-left-radius: 0.65rem; }
 .white:last-child { border-top-right-radius: 0.65rem; }
 .black {
-  left: calc(var(--position) * 12.5% - 4%);
+  left: calc(var(--position) * 12.5% - max(12px, 4.5%));
   z-index: 1;
-  width: 8%;
+  width: max(24px, 9%);
   height: 61%;
-  background: #27322c;
-  color: #fffdf8;
+  background: var(--black-key);
+  color: var(--black-key-ink);
   border-radius: 0 0 0.38rem 0.38rem;
 }
-.white.active { background: #a9d8bc; }
-.black.active { background: #216e53; }
+.white.active { background: var(--white-key-active); }
+.black.active { background: var(--black-key-active); }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.45rem; }
 .controls button {
   padding: 0.55rem 0.85rem;
-  border: 1px solid #65766b;
+  border: 1px solid var(--control-border);
   border-radius: 0.4rem;
-  background: #fffdf8;
+  background: var(--surface);
   color: inherit;
   min-height: 44px;
 }
-.controls button[aria-pressed="true"] { background: var(--green); color: white; }
-#midi-status { font-size: 0.875rem; color: #47564c; }
+.controls button[aria-disabled="true"] { cursor: default; }
+.controls button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+#midi-status { font-size: 0.875rem; color: var(--muted); }
 #alternatives {
   margin: 0.9rem 0 0;
   font-size: 0.875rem;
   line-height: 1.5;
-  color: #47564c;
+  color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  button:focus-visible { outline-color: Highlight; }
+  .key.active::before { border-color: ButtonText; }
+  .controls button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: HighlightText;
+  }
 }
