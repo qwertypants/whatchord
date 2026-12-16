@@ -165,3 +165,10 @@ connect.addEventListener('click', async () => {
     connect.disabled = false
   }
 })
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const worker = new URL(import.meta.env.BASE_URL + 'sw.js', document.baseURI)
+  navigator.serviceWorker.register(worker).catch(error => {
+    console.warn('Offline setup failed', error)
+  })
+}

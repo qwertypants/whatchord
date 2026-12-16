@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "WhatChord",
+  "short_name": "WhatChord",
+  "description": "Play a piano chord and see its name.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f0e7",
+  "theme_color": "#f4f0e7",
+  "icons": [
+    { "src": "icons/piano-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/piano-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
