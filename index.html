@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e7">
+  <title>WhatChord</title>
+</head>
+<body>
+  <main>
+    <h1>WhatChord</h1>
+    <div class="readout" aria-live="polite" aria-atomic="true">
+      <h2 id="chord">Play a chord</h2>
+      <p id="notes"></p>
+    </div>
+    <section aria-label="Piano">
+      <div id="keyboard"></div>
+      <div class="controls">
+        <button id="hold" type="button" aria-pressed="false">Hold notes</button>
+        <button id="connect" type="button">Connect MIDI</button>
+        <span id="midi-status" role="status"></span>
+      </div>
+      <p id="alternatives" hidden></p>
+    </section>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

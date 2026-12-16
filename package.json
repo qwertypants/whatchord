@@ -1,0 +1,16 @@
+{
+  "name": "whatchord",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test",
+    "dev": "vite --host localhost",
+    "build": "vite build --base=./"
+  },
+  "type": "module",
+  "devDependencies": {
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@tonaljs/chord-type": "^5.4.3"
+  }
+}
