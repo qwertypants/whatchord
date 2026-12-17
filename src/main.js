@@ -156,6 +156,11 @@ document.addEventListener('visibilitychange', () => {
 
 let nextInput = 0
 
+function setMidiStatus(state, text) {
+  midiStatus.dataset.state = state
+  setText(midiStatus, text)
+}
+
 function syncMidi(access) {
   const available = new Map([...access.inputs].filter(([, port]) => port.state === 'connected'))
   for (const [id, input] of midiInputs) {
@@ -173,26 +178,29 @@ function syncMidi(access) {
     midiInputs.set(id, { port, tracker })
   }
   const count = midiInputs.size
-  midiStatus.textContent = count ? (count === 1 ? 'MIDI connected' : count + ' MIDI inputs connected')
-    : 'No MIDI device found'
+  if (count) {
+    setMidiStatus('connected', count === 1 ? 'MIDI connected' : count + ' MIDI inputs connected')
+  } else {
+    setMidiStatus('waiting', 'Waiting for MIDI device')
+  }
 }
 
 connect.addEventListener('click', async () => {
   if (connect.getAttribute('aria-disabled') === 'true') return
   if (!navigator.requestMIDIAccess) {
-    midiStatus.textContent = 'MIDI is unavailable in this browser'
+    setMidiStatus('error', 'MIDI is unavailable in this browser')
     return
   }
   wakeAudio()
   connect.setAttribute('aria-disabled', 'true')
-  midiStatus.textContent = 'Connecting…'
+  setMidiStatus('waiting', 'Connecting to MIDI…')
   try {
     const access = await navigator.requestMIDIAccess({ sysex: false })
-    syncMidi(access)
     access.addEventListener('statechange', () => syncMidi(access))
+    syncMidi(access)
     connect.textContent = 'MIDI enabled'
   } catch {
-    midiStatus.textContent = 'Couldn’t access MIDI'
+    setMidiStatus('error', 'Couldn’t access MIDI')
     connect.removeAttribute('aria-disabled')
   }
 })

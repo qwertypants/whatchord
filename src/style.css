@@ -147,7 +147,23 @@ button:focus-visible {
 }
 .controls button[aria-disabled="true"] { cursor: default; }
 .controls button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-#midi-status { font-size: 0.875rem; color: var(--muted); }
+#midi-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+#midi-status::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+#midi-status[data-state="connected"] { color: var(--accent); }
+#midi-status[data-state="connected"]::before { background: currentColor; }
 #alternatives {
   margin: 0.9rem 0 0;
   font-size: 0.875rem;
