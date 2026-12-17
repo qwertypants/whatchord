@@ -21,13 +21,14 @@ const familiarNames = new Map([
   ['dim7', 'dim7'],
 ])
 const familiarOrder = [...familiarNames.keys()]
-const readableSymbols = new Map([['Madd9', 'add9']])
+const readableSymbols = new Map([['Madd9', 'add9'], ['mMaj7', 'm(maj7)']])
 const shapes = all().map(type => {
   const symbol = type.aliases[0]
   const rank = familiarOrder.indexOf(symbol)
+  const notation = readableSymbols.get(symbol) ?? symbol.replaceAll('#', '♯').replace(/b(?=\d)/g, '♭')
   return {
-    suffix: familiarNames.get(symbol) ?? readableSymbols.get(symbol) ??
-      symbol.replaceAll('#', '♯').replace(/b(?=\d)/g, '♭'),
+    suffix: familiarNames.get(symbol) ?? notation,
+    shorthand: symbol === 'M' ? '' : notation,
     rank: rank < 0 ? familiarOrder.length : rank,
     mask: type.chroma.split('').reduce((mask, bit, interval) => mask | (Number(bit) << interval), 0),
   }
@@ -38,11 +39,11 @@ export function noteName(note, octave = false) {
 }
 
 export function identifyChord(notes) {
-  if (!notes.length) return { name: 'Play a chord', alternatives: [] }
+  if (!notes.length) return { name: 'Play a chord', shorthand: '', alternatives: [] }
 
   const bass = Math.min(...notes) % 12
   const pitches = new Set(notes.map(note => note % 12))
-  if (pitches.size === 1) return { name: noteName(bass), alternatives: [] }
+  if (pitches.size === 1) return { name: noteName(bass), shorthand: '', alternatives: [] }
 
   const roots = [bass, ...[...pitches].filter(root => root !== bass).sort((a, b) => a - b)]
   const matches = []
@@ -51,7 +52,12 @@ export function identifyChord(notes) {
     for (const shape of shapes) {
       if (shape.mask !== mask) continue
       const inversion = root === bass ? '' : '/' + noteName(bass)
-      matches.push({ name: noteName(root) + shape.suffix + inversion, rank: shape.rank, inversion })
+      matches.push({
+        name: noteName(root) + shape.suffix + inversion,
+        shorthand: noteName(root) + shape.shorthand + inversion,
+        rank: shape.rank,
+        inversion,
+      })
     }
   }
 
@@ -60,5 +66,6 @@ export function identifyChord(notes) {
     return familiarity || Number(Boolean(a.inversion)) - Number(Boolean(b.inversion)) || a.rank - b.rank
   })
   const [name = 'No chord match', ...alternatives] = new Set(matches.map(match => match.name))
-  return { name, alternatives }
+  const shorthand = matches[0]?.shorthand ?? ''
+  return { name, shorthand: shorthand === name ? '' : shorthand, alternatives }
 }

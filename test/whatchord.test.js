@@ -23,6 +23,11 @@ test('names chords, inversions, doubled pitches, and unmatched notes', () => {
     [[60, 61, 62], 'No chord match'],
   ]
   for (const [notes, expected] of cases) assert.equal(identifyChord(notes).name, expected)
+  assert.equal(identifyChord([60, 63, 67]).shorthand, 'Cm')
+  assert.equal(identifyChord([64, 67, 72]).shorthand, 'C/E')
+  assert.equal(identifyChord([63, 66, 69]).shorthand, 'E♭dim')
+  assert.equal(identifyChord([60, 67]).shorthand, '')
+  assert.equal(identifyChord([72]).shorthand, '')
 })
 
 test('recognizes every catalog type in every key and bass position', () => {

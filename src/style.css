@@ -41,22 +41,54 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-main { width: min(100% - 2rem, 47rem); margin: clamp(2rem, 10vh, 7rem) auto; }
-h1 { font-size: 1.25rem; margin: 0; }
-.readout { padding: clamp(2.25rem, 8vw, 5rem) 0 1.25rem; }
-h2 {
-  font-size: clamp(2.15rem, 8vw, 4.5rem);
-  line-height: 1.08;
-  letter-spacing: -0.065em;
+main {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  gap: clamp(1.5rem, 5svh, 4rem);
+  padding: clamp(1rem, 3vw, 3rem);
+}
+main > * { min-width: 0; }
+.readout {
+  align-self: center;
+  text-align: center;
+}
+.chord-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.4rem clamp(0.8rem, 3vw, 3rem);
+}
+#chord {
+  min-width: 0;
+  max-width: 100%;
+  font-size: clamp(2.5rem, min(12vw, 20svh), 16rem);
+  line-height: 1;
+  letter-spacing: -0.06em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--accent);
 }
-h2.idle { color: inherit; }
+#chord.idle { color: inherit; }
+#chord-symbol {
+  max-width: 100%;
+  padding: 0.1em 0.25em 0.14em;
+  border: 1px solid currentColor;
+  border-radius: 0.24em;
+  color: var(--accent);
+  font-size: clamp(1.5rem, min(5vw, 8svh), 6rem);
+  font-weight: 650;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
 #notes {
   margin: 0.65rem 0 0;
   min-height: 1.5em;
   overflow-wrap: anywhere;
   color: var(--muted);
+  font-size: clamp(1rem, 2vw, 2rem);
 }
 #piano-help {
   margin: 0 0 0.85rem;
@@ -75,7 +107,7 @@ h2.idle { color: inherit; }
   --black-width: max(24px, 9cqw);
   width: calc(var(--white-count) * var(--white-width));
   position: relative;
-  height: clamp(11rem, 36vw, 19rem);
+  height: clamp(9rem, 30svh, 24rem);
   background: var(--key-divider);
   border-radius: 0.7rem;
   isolation: isolate;

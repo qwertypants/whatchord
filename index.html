@@ -13,9 +13,11 @@
 </head>
 <body>
   <main>
-    <h1>WhatChord</h1>
     <div class="readout" role="status" aria-atomic="true">
-      <h2 id="chord">Play a chord</h2>
+      <div class="chord-label">
+        <h1 id="chord" class="idle">Play a chord</h1>
+        <span id="chord-symbol" hidden></span>
+      </div>
       <p id="notes"></p>
     </div>
     <section aria-label="Piano">

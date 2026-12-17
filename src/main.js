@@ -7,6 +7,7 @@ import { trackMidi } from './midi.js'
 const keyboard = document.querySelector('#keyboard')
 const viewport = document.querySelector('#keyboard-viewport')
 const chord = document.querySelector('#chord')
+const chordSymbol = document.querySelector('#chord-symbol')
 const noteList = document.querySelector('#notes')
 const alternateNames = document.querySelector('#alternatives')
 const hold = document.querySelector('#hold')
@@ -14,6 +15,7 @@ const connect = document.querySelector('#connect')
 const midiStatus = document.querySelector('#midi-status')
 const shortcuts = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K']
 const middleC = 60
+const highestMidiNote = 127
 const keyCodes = new Map(shortcuts.map((letter, index) => ['Key' + letter, middleC + index]))
 const keys = new Map()
 const pointers = new Map()
@@ -26,8 +28,10 @@ function setText(element, text) {
 const notes = createNotes((active, started, stopped) => {
   stopped.forEach(releaseNote)
   started.forEach(playNote)
-  const { name, alternatives } = identifyChord(active)
+  const { name, shorthand, alternatives } = identifyChord(active)
   setText(chord, name)
+  setText(chordSymbol, shorthand)
+  chordSymbol.hidden = !shorthand
   setText(alternateNames, alternatives.length ? 'Also matches ' + alternatives.join(' · ') : '')
   alternateNames.hidden = !alternatives.length
   chord.classList.toggle('idle', !active.length)
@@ -36,7 +40,6 @@ const notes = createNotes((active, started, stopped) => {
   for (const note of started) setKeyPressed(note, true)
   if (started.length) revealNotes(active, started.at(-1))
 })
-chord.classList.add('idle')
 
 function setKeyPressed(note, pressed) {
   const key = keys.get(note)
@@ -45,19 +48,25 @@ function setKeyPressed(note, pressed) {
 }
 
 function revealNotes(active, latest) {
-  const first = keys.get(active[0])
-  const last = keys.get(active.at(-1))
-  let left = first.offsetLeft
-  let right = last.offsetLeft + last.offsetWidth
+  const octaveStart = latest - latest % 12
+  const octaveEnd = Math.min(octaveStart + 11, highestMidiNote)
+  const keyboardLeft = keyboard.getBoundingClientRect().left
   const width = viewport.clientWidth
-  if (right - left > width) {
-    // A wide voicing cannot fit on screen. Follow the newly played note.
-    const key = keys.get(latest)
-    left = key.offsetLeft
-    right = left + key.offsetWidth
+
+  const ranges = [
+    [Math.min(active[0], octaveStart), Math.max(active.at(-1), octaveEnd)],
+    [active[0], active.at(-1)],
+    [octaveStart, octaveEnd],
+    [latest, latest],
+  ]
+  for (const [first, last] of ranges) {
+    const left = Math.floor(keys.get(first).getBoundingClientRect().left - keyboardLeft)
+    const right = Math.ceil(keys.get(last).getBoundingClientRect().right - keyboardLeft)
+    if (right - left > width) continue
+    if (left < viewport.scrollLeft) viewport.scrollLeft = left
+    else if (right > viewport.scrollLeft + width) viewport.scrollLeft = right - width
+    break
   }
-  if (left < viewport.scrollLeft) viewport.scrollLeft = left
-  else if (right > viewport.scrollLeft + width) viewport.scrollLeft = right - width
 }
 
 function wakeAudio() {
@@ -72,7 +81,7 @@ function toggleNote(note) {
 
 let whiteCount = 0
 // Render the full MIDI range so incoming notes always have a matching key.
-for (let note = 0; note <= 127; note++) {
+for (let note = 0; note <= highestMidiNote; note++) {
   const shortcut = shortcuts[note - middleC]
   const black = [1, 3, 6, 8, 10].includes(note % 12)
   const key = document.createElement('button')
