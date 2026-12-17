@@ -19,8 +19,10 @@
       <p id="notes"></p>
     </div>
     <section aria-label="Piano">
-      <p id="piano-help">Tab to a piano key. Use Space or Enter to hold or release it. Letter shortcuts work while a piano key has focus.</p>
-      <div id="keyboard" role="group" aria-label="Piano keys" aria-describedby="piano-help"></div>
+      <p id="piano-help">Scroll sideways to see more octaves. Tab to a piano key. Use Space or Enter to hold or release it. Letter shortcuts work while a piano key has focus.</p>
+      <div id="keyboard-viewport">
+        <div id="keyboard" role="group" aria-label="Piano keys" aria-describedby="piano-help"></div>
+      </div>
       <div class="controls">
         <button id="hold" type="button" aria-pressed="false">Hold notes</button>
         <button id="connect" type="button">Connect MIDI</button>

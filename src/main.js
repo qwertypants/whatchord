@@ -5,6 +5,7 @@ import { createNotes } from './notes.js'
 import { trackMidi } from './midi.js'
 
 const keyboard = document.querySelector('#keyboard')
+const viewport = document.querySelector('#keyboard-viewport')
 const chord = document.querySelector('#chord')
 const noteList = document.querySelector('#notes')
 const alternateNames = document.querySelector('#alternatives')
@@ -12,6 +13,8 @@ const hold = document.querySelector('#hold')
 const connect = document.querySelector('#connect')
 const midiStatus = document.querySelector('#midi-status')
 const shortcuts = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K']
+const middleC = 60
+const keyCodes = new Map(shortcuts.map((letter, index) => ['Key' + letter, middleC + index]))
 const keys = new Map()
 const pointers = new Map()
 const midiInputs = new Map()
@@ -29,12 +32,33 @@ const notes = createNotes((active, started, stopped) => {
   alternateNames.hidden = !alternatives.length
   chord.classList.toggle('idle', !active.length)
   setText(noteList, active.map(note => noteName(note, true)).join(' · '))
-  for (const [note, key] of keys) {
-    key.classList.toggle('active', active.includes(note))
-    key.setAttribute('aria-pressed', String(active.includes(note)))
-  }
+  for (const note of stopped) setKeyPressed(note, false)
+  for (const note of started) setKeyPressed(note, true)
+  if (started.length) revealNotes(active, started.at(-1))
 })
 chord.classList.add('idle')
+
+function setKeyPressed(note, pressed) {
+  const key = keys.get(note)
+  key.classList.toggle('active', pressed)
+  key.setAttribute('aria-pressed', String(pressed))
+}
+
+function revealNotes(active, latest) {
+  const first = keys.get(active[0])
+  const last = keys.get(active.at(-1))
+  let left = first.offsetLeft
+  let right = last.offsetLeft + last.offsetWidth
+  const width = viewport.clientWidth
+  if (right - left > width) {
+    // A wide voicing cannot fit on screen. Follow the newly played note.
+    const key = keys.get(latest)
+    left = key.offsetLeft
+    right = left + key.offsetWidth
+  }
+  if (left < viewport.scrollLeft) viewport.scrollLeft = left
+  else if (right > viewport.scrollLeft + width) viewport.scrollLeft = right - width
+}
 
 function wakeAudio() {
   enableAudio().catch(() => {})
@@ -47,22 +71,26 @@ function toggleNote(note) {
 }
 
 let whiteCount = 0
-shortcuts.forEach((shortcut, index) => {
-  const note = 60 + index
-  const black = [1, 3, 6, 8, 10].includes(index)
+// Render the full MIDI range so incoming notes always have a matching key.
+for (let note = 0; note <= 127; note++) {
+  const shortcut = shortcuts[note - middleC]
+  const black = [1, 3, 6, 8, 10].includes(note % 12)
   const key = document.createElement('button')
   key.type = 'button'
   key.className = 'key ' + (black ? 'black' : 'white')
   key.style.setProperty('--position', whiteCount)
   if (!black) whiteCount++
-  key.setAttribute('aria-keyshortcuts', shortcut)
+  if (shortcut) key.setAttribute('aria-keyshortcuts', shortcut)
   key.setAttribute('aria-pressed', 'false')
 
   const label = document.createElement('span')
   label.textContent = noteName(note, true)
-  const hint = document.createElement('kbd')
-  hint.textContent = shortcut
-  key.append(label, hint)
+  key.append(label)
+  if (shortcut) {
+    const hint = document.createElement('kbd')
+    hint.textContent = shortcut
+    key.append(hint)
+  }
   key.addEventListener('pointerdown', event => {
     if (event.button !== 0) return
     event.preventDefault()
@@ -91,7 +119,9 @@ shortcuts.forEach((shortcut, index) => {
   })
   keys.set(note, key)
   keyboard.append(key)
-})
+}
+keyboard.style.setProperty('--white-count', whiteCount)
+viewport.scrollLeft = keys.get(middleC).offsetLeft
 
 hold.addEventListener('click', () => {
   const enabled = hold.getAttribute('aria-pressed') !== 'true'
@@ -99,7 +129,6 @@ hold.addEventListener('click', () => {
   if (!enabled) notes.clear('hold:')
 })
 
-const keyCodes = new Map(shortcuts.map((letter, index) => ['Key' + letter, 60 + index]))
 keyboard.addEventListener('keydown', event => {
   if (!keyCodes.has(event.code) || event.ctrlKey || event.altKey || event.metaKey) return
   event.preventDefault()

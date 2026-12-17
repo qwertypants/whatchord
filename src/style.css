@@ -64,12 +64,20 @@ h2.idle { color: inherit; }
   font-size: 0.875rem;
   line-height: 1.5;
 }
+#keyboard-viewport {
+  container-type: inline-size;
+  overflow-x: auto;
+  border-radius: 0.7rem;
+  box-shadow: 0 0.35rem 0 var(--key-divider);
+}
 #keyboard {
+  --white-width: max(38px, 12.5cqw);
+  --black-width: max(24px, 9cqw);
+  width: calc(var(--white-count) * var(--white-width));
   position: relative;
   height: clamp(11rem, 36vw, 19rem);
   background: var(--key-divider);
   border-radius: 0.7rem;
-  box-shadow: 0 0.35rem 0 var(--key-divider);
   isolation: isolate;
   touch-action: pinch-zoom;
 }
@@ -79,6 +87,7 @@ button:focus-visible {
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--focus-light), 0 0 0 6px var(--focus-light);
 }
+.key:focus-visible { outline-offset: -5px; box-shadow: inset 0 0 0 2px var(--focus-light); }
 .black:focus-visible { z-index: 2; }
 .key {
   position: absolute;
@@ -107,8 +116,8 @@ button:focus-visible {
 .key.active::before { visibility: visible; }
 .key kbd { font: inherit; font-size: 0.75em; font-weight: 450; }
 .white {
-  left: calc(var(--position) * 12.5%);
-  width: 12.5%;
+  left: calc(var(--position) * var(--white-width));
+  width: var(--white-width);
   height: 100%;
   border-radius: 0 0 0.6rem 0.6rem;
   background: var(--white-key);
@@ -117,9 +126,9 @@ button:focus-visible {
 .white:first-child { border-top-left-radius: 0.65rem; }
 .white:last-child { border-top-right-radius: 0.65rem; }
 .black {
-  left: calc(var(--position) * 12.5% - max(12px, 4.5%));
+  left: calc(var(--position) * var(--white-width) - var(--black-width) / 2);
   z-index: 1;
-  width: max(24px, 9%);
+  width: var(--black-width);
   height: 61%;
   background: var(--black-key);
   color: var(--black-key-ink);
