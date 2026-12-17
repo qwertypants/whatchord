@@ -16,9 +16,11 @@
   --white-key: #fffdf8;
   --white-key-ink: #202a24;
   --white-key-active: #a9d8bc;
+  --white-key-guide: #9dc5f5;
   --black-key: #27322c;
   --black-key-ink: #fffdf8;
   --black-key-active: #216e53;
+  --black-key-guide: #275898;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,8 +36,10 @@
     --white-key: #c8d1c9;
     --white-key-ink: #17251c;
     --white-key-active: #8fcea8;
+    --white-key-guide: #8abafa;
     --black-key: #293a31;
     --black-key-active: #287455;
+    --black-key-guide: #305f9c;
   }
 }
 
@@ -178,6 +182,8 @@ button:focus-visible {
   color: var(--black-key-ink);
   border-radius: 0 0 0.38rem 0.38rem;
 }
+.white.scale-guide { background: var(--white-key-guide); }
+.black.scale-guide { background: var(--black-key-guide); }
 .white.active { background: var(--white-key-active); }
 .black.active { background: var(--black-key-active); }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.45rem; }
