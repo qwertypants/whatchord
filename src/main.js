@@ -1,9 +1,12 @@
 import './style.css'
 import { gsap } from 'gsap'
+import { SplitText } from 'gsap/SplitText'
 import { identifyChord, noteName } from './chords.js'
 import { enableAudio, playNote, releaseNote } from './audio.js'
 import { createNotes } from './notes.js'
 import { trackMidi } from './midi.js'
+
+gsap.registerPlugin(SplitText)
 
 const keyboard = document.querySelector('#keyboard')
 const viewport = document.querySelector('#keyboard-viewport')
@@ -11,6 +14,7 @@ const chord = document.querySelector('#chord')
 const chordSymbol = document.querySelector('#chord-symbol')
 const chordLabel = document.querySelector('.chord-label')
 const readout = document.querySelector('.readout')
+const idleScene = document.querySelector('.idle-scene')
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const darkTheme = window.matchMedia('(prefers-color-scheme: dark)')
 const forcedColors = window.matchMedia('(forced-colors: active)')
@@ -36,6 +40,11 @@ const midiInputs = new Map()
 let soundingNotes = []
 let guidedNotes = []
 let pageTint = 'neutral'
+let chordTransition
+let chordSplit
+let outgoingChord
+let chordFrame = 0
+let pendingChord
 
 function setText(element, text) {
   if (element.textContent === text) return false
@@ -52,30 +61,97 @@ function fitChordLabel() {
 }
 
 fitChordLabel()
-new ResizeObserver(fitChordLabel).observe(readout)
+new ResizeObserver(() => {
+  clearChordTransition()
+  fitChordLabel()
+}).observe(readout)
+
+function clearChordTransition() {
+  chordTransition?.kill()
+  chordTransition = undefined
+  chordSplit?.revert()
+  chordSplit = undefined
+  outgoingChord?.remove()
+  outgoingChord = undefined
+  chordSymbol.style.removeProperty('transform')
+  chordSymbol.style.removeProperty('opacity')
+}
+
+function renderChord(animate) {
+  if (chordFrame) cancelAnimationFrame(chordFrame)
+  chordFrame = 0
+  if (!pendingChord) return
+  const { name, shorthand, idle } = pendingChord
+  pendingChord = undefined
+  if (chord.textContent === name && chordSymbol.textContent === shorthand) return
+
+  // Capture even an in-flight label so rapid notes continue from the visible pose.
+  const previous = animate && !chord.classList.contains('idle') ? chordLabel.cloneNode(true) : null
+  clearChordTransition()
+  setText(chord, name)
+  chord.classList.toggle('idle', idle)
+  idleScene.toggleAttribute('data-active', idle)
+  setText(chordSymbol, shorthand)
+  chordSymbol.hidden = !shorthand
+  fitChordLabel()
+  if (!animate) return
+
+  try {
+    chordTransition = gsap.timeline({ onComplete: clearChordTransition, defaults: { overwrite: 'auto' } })
+    if (previous) {
+      previous.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'))
+      previous.classList.add('outgoing')
+      previous.setAttribute('aria-hidden', 'true')
+      chordLabel.before(previous)
+      outgoingChord = previous
+      chordTransition.to(previous, { y: -12, scale: 0.97, opacity: 0, duration: 0.19, ease: 'power2.in' }, 0)
+    }
+    if (idle) return
+    chordSplit = SplitText.create(chord, { type: 'chars', tag: 'span', aria: 'auto' })
+    chordTransition.from(chordSplit.chars, {
+      yPercent: 25,
+      rotation: index => index % 2 ? 7 : -7,
+      scale: 0.9,
+      opacity: 0,
+      duration: 0.34,
+      ease: 'back.out(1.6)',
+      stagger: { amount: 0.09, from: 'center' },
+    }, 0.055)
+    if (shorthand) {
+      chordTransition.from(chordSymbol, {
+        y: 7, scale: 0.82, opacity: 0, duration: 0.29, ease: 'back.out(1.8)',
+      }, 0.14)
+    }
+  } catch {
+    clearChordTransition()
+  }
+}
 
 function settleMotion() {
-  const targets = [chordLabel, ...keyboard.querySelectorAll('.key > span')]
+  clearChordTransition()
+  renderChord(false)
+  const targets = keyboard.querySelectorAll('.key > span')
   gsap.killTweensOf(targets)
   gsap.set(targets, { clearProps: 'opacity,transform' })
   updatePageTint(false)
 }
 
 function updatePageTint(animate) {
-  gsap.killTweensOf(page, 'backgroundColor')
+  gsap.killTweensOf(page, 'backgroundColor,--water-glow')
   if (forcedColors.matches || (!animate && pageTint === 'neutral')) {
     page.style.removeProperty('background-color')
+    page.style.removeProperty('--water-glow')
     return
   }
   const palette = getComputedStyle(page)
-  const backgroundColor = palette.getPropertyValue('--page-' + pageTint).trim()
-    || palette.getPropertyValue('--page').trim()
+  const color = token => (palette.getPropertyValue(token + '-' + pageTint) || palette.getPropertyValue(token)).trim()
+  const colors = { backgroundColor: color('--page'), '--water-glow': color('--glow') }
   if (!animate || reducedMotion.matches) {
-    gsap.set(page, { backgroundColor })
+    gsap.set(page, colors)
     return
   }
   gsap.to(page, {
-    backgroundColor, duration: 0.3, ease: 'power2.out', overwrite: 'auto',
+    ...colors, duration: 0.65, ease: 'sine.inOut', overwrite: 'auto',
   })
 }
 
@@ -93,21 +169,11 @@ const notes = createNotes((active, started, stopped) => {
     pageTint = color
     updatePageTint(true)
   }
-  const nameChanged = setText(chord, name)
-  const symbolChanged = setText(chordSymbol, shorthand)
-  chordSymbol.hidden = !shorthand
-  if (nameChanged || symbolChanged) {
-    fitChordLabel()
-    if (!reducedMotion.matches) {
-      gsap.fromTo(chordLabel, { y: 8, opacity: 0.65 }, {
-        y: 0, opacity: 1, duration: 0.22, ease: 'power2.out',
-        overwrite: 'auto', clearProps: 'opacity,transform',
-      })
-    }
-  }
+  pendingChord = { name, shorthand, idle: !active.length }
+  if (reducedMotion.matches) renderChord(false)
+  else if (!chordFrame) chordFrame = requestAnimationFrame(() => renderChord(true))
   setText(alternateNames, alternatives.length ? 'Also matches ' + alternatives.join(' · ') : '')
   alternateNames.hidden = !alternatives.length
-  chord.classList.toggle('idle', !active.length)
   setText(noteList, active.map(note => noteName(note, true)).join(' · '))
   for (const note of stopped) setKeyPressed(note, false)
   for (const note of started) setKeyPressed(note, true)

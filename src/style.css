@@ -1,13 +1,27 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
-  background: var(--page);
+  background-color: var(--page);
+  background-image:
+    radial-gradient(ellipse at 50% -25%, var(--water-glow), transparent 73%),
+    radial-gradient(ellipse at 0% 85%, var(--water-edge), transparent 63%);
+  background-attachment: fixed;
   color: var(--ink);
-  --page: #f4f0e7;
-  --page-single: #dceaf7;
-  --page-major: #dcebd6;
-  --page-minor: #ebe0f3;
-  --page-tense: #f5e3c4;
+  --page: #bcd9e4;
+  --page-single: #b7d8ef;
+  --page-major: #b8dfd4;
+  --page-minor: #ccc6ea;
+  --page-tense: #e5c6b7;
+  --glow: #eafdf8;
+  --glow-single: #e8fbff;
+  --glow-major: #edffe1;
+  --glow-minor: #f6ebff;
+  --glow-tense: #fff4d8;
+  --water-glow: var(--glow);
+  --water-edge: #569bc33d;
+  --jelly-light: #e6fff7;
+  --jelly-mid: #3faeaf;
+  --jelly-ink: #176f89;
   --ink: #202a24;
   --muted: #47564c;
   --surface: #fffdf8;
@@ -29,11 +43,20 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #151d19;
-    --page-single: #182b3b;
-    --page-major: #203526;
-    --page-minor: #30243d;
-    --page-tense: #3a2c1c;
+    --page: #081923;
+    --page-single: #0a233d;
+    --page-major: #0a2a29;
+    --page-minor: #211835;
+    --page-tense: #30201d;
+    --glow: #205365;
+    --glow-single: #245985;
+    --glow-major: #23604b;
+    --glow-minor: #574274;
+    --glow-tense: #714937;
+    --water-edge: #1e67a12e;
+    --jelly-light: #c6fff0;
+    --jelly-mid: #58d5c5;
+    --jelly-ink: #62bcc9;
     --ink: #f2f3ec;
     --muted: #b7c5ba;
     --surface: #242f29;
@@ -64,11 +87,20 @@ main > * { min-width: 0; }
 .readout {
   --chord-size: clamp(2.5rem, min(12vw, 20svh), 16rem);
   display: grid;
+  position: relative;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: calc(var(--chord-size) + 0.75rem) clamp(2.5rem, 4vw, 3rem) 2.5rem;
   align-self: center;
   align-items: center;
   text-align: center;
+}
+.chord-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  height: 100%;
+  overflow: clip;
 }
 .chord-label {
   display: flex;
@@ -79,15 +111,100 @@ main > * { min-width: 0; }
   font-size: calc(var(--chord-size) * var(--chord-fit, 1));
   white-space: nowrap;
 }
-#chord {
+.chord-label.outgoing {
+  position: absolute;
+  pointer-events: none;
+}
+.chord-name {
   font-size: inherit;
+  font-kerning: none;
   line-height: 1;
   letter-spacing: -0.06em;
   margin: 0;
   color: var(--accent);
 }
-#chord.idle { color: inherit; }
-#chord-symbol {
+.chord-name.idle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.idle-scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.idle-scene[data-active] { opacity: 1; }
+.jellyfish {
+  position: relative;
+  width: clamp(4rem, 13svh, 8rem);
+  aspect-ratio: 1.15;
+  color: var(--jelly-ink);
+}
+.jellyfish-bell {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 43%;
+  border-radius: 52% 52% 34% 34% / 89% 89% 24% 24%;
+  background: radial-gradient(at 37% 22%, var(--jelly-light), var(--jelly-mid) 75%, var(--jelly-ink));
+  border: 1px solid currentColor;
+  box-shadow: 0 0 1.6rem var(--jelly-mid), inset 0 -0.22em 0 #ffffff40;
+  transform-origin: 50% 85%;
+}
+.jellyfish i {
+  position: absolute;
+  top: 46%;
+  left: var(--strand-left, 43%);
+  width: 18%;
+  height: var(--strand-height, 55%);
+  border-inline-start: 2px solid currentColor;
+  border-radius: 48%;
+  transform-origin: top;
+}
+.jellyfish i:nth-of-type(1) { --strand-left: 25%; --strand-height: 44%; --strand-delay: -0.3s; }
+.jellyfish i:nth-of-type(3) { --strand-left: 65%; --strand-height: 47%; --strand-delay: -0.65s; }
+.bubble {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + var(--bubble-x, 3.5rem));
+  width: var(--bubble-size, 0.5rem);
+  aspect-ratio: 1;
+  border: 1px solid var(--jelly-ink);
+  border-radius: 50%;
+  opacity: 0.42;
+}
+.bubble:nth-of-type(2) { --bubble-x: -4.4rem; --bubble-size: 0.35rem; --bubble-delay: -1.1s; }
+.bubble:nth-of-type(3) { --bubble-x: 4.75rem; --bubble-size: 0.65rem; --bubble-delay: -0.6s; }
+@media (prefers-reduced-motion: no-preference) {
+  .idle-scene[data-active] .jellyfish { animation: drift 2.4s ease-in-out 2; }
+  .idle-scene[data-active] .jellyfish-bell { animation: pulse-bell 1.2s ease-in-out 4; }
+  .idle-scene[data-active] .jellyfish i { animation: sway 1.6s ease-in-out var(--strand-delay, 0s) 3; }
+  .idle-scene[data-active] .bubble { animation: rise 2.4s ease-out var(--bubble-delay, 0s) 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .idle-scene { transition: none; }
+}
+@keyframes drift {
+  50% { transform: translate(7%, -13%) rotate(8deg); }
+}
+@keyframes pulse-bell {
+  47% { transform: scale(0.88, 1.1); }
+}
+@keyframes sway {
+  45% { transform: rotate(16deg); }
+  78% { transform: rotate(-9deg); }
+}
+@keyframes rise {
+  0% { transform: translateY(1.1rem); opacity: 0; }
+  38% { opacity: 0.65; }
+  100% { transform: translate(0.7rem, -2.3rem); opacity: 0; }
+}
+.chord-symbol {
   padding: 0.1em 0.25em 0.14em;
   border: 1px solid currentColor;
   border-radius: 0.24em;
@@ -265,6 +382,8 @@ button:focus-visible {
 
 @media (forced-colors: active) {
   :root { background: Canvas !important; }
+  .jellyfish, .bubble { color: CanvasText; }
+  .jellyfish-bell { background: Canvas; box-shadow: none; }
   button:focus-visible { outline-color: Highlight; }
   .key.active::before { border-color: ButtonText; }
   .controls button[aria-pressed="true"] {

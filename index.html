@@ -14,9 +14,18 @@
 <body>
   <main>
     <div class="readout" role="status" aria-atomic="true">
-      <div class="chord-label">
-        <h1 id="chord" class="idle">Play a chord</h1>
-        <span id="chord-symbol" hidden></span>
+      <div class="idle-scene" data-active aria-hidden="true">
+        <div class="jellyfish">
+          <div class="jellyfish-bell"></div>
+          <i></i><i></i><i></i>
+        </div>
+        <span class="bubble"></span><span class="bubble"></span><span class="bubble"></span>
+      </div>
+      <div class="chord-stage">
+        <div class="chord-label">
+          <h1 id="chord" class="chord-name idle">Play a chord</h1>
+          <span id="chord-symbol" class="chord-symbol" hidden></span>
+        </div>
       </div>
       <p id="notes" tabindex="0"></p>
       <p id="scale-notes" tabindex="0" hidden></p>
