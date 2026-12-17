@@ -1,4 +1,5 @@
 import './style.css'
+import { gsap } from 'gsap'
 import { identifyChord, noteName } from './chords.js'
 import { enableAudio, playNote, releaseNote } from './audio.js'
 import { createNotes } from './notes.js'
@@ -8,6 +9,9 @@ const keyboard = document.querySelector('#keyboard')
 const viewport = document.querySelector('#keyboard-viewport')
 const chord = document.querySelector('#chord')
 const chordSymbol = document.querySelector('#chord-symbol')
+const chordLabel = document.querySelector('.chord-label')
+const readout = document.querySelector('.readout')
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const noteList = document.querySelector('#notes')
 const scaleList = document.querySelector('#scale-notes')
 const scaleMode = document.querySelector('#scale-mode')
@@ -30,17 +34,48 @@ let soundingNotes = []
 let guidedNotes = []
 
 function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text
+  if (element.textContent === text) return false
+  element.textContent = text
+  return true
 }
+
+function fitChordLabel() {
+  chordLabel.style.removeProperty('--chord-fit')
+  const width = chordLabel.offsetWidth
+  if (width > readout.clientWidth) {
+    chordLabel.style.setProperty('--chord-fit', readout.clientWidth / (width + 1))
+  }
+}
+
+fitChordLabel()
+new ResizeObserver(fitChordLabel).observe(readout)
+
+function settleMotion() {
+  const targets = [chordLabel, ...keyboard.querySelectorAll('.key > span')]
+  gsap.killTweensOf(targets)
+  gsap.set(targets, { clearProps: 'opacity,transform' })
+}
+
+reducedMotion.addEventListener('change', settleMotion)
+window.addEventListener('pagehide', settleMotion)
 
 const notes = createNotes((active, started, stopped) => {
   soundingNotes = active
   stopped.forEach(releaseNote)
   started.forEach(playNote)
   const { name, shorthand, alternatives } = identifyChord(active)
-  setText(chord, name)
-  setText(chordSymbol, shorthand)
+  const nameChanged = setText(chord, name)
+  const symbolChanged = setText(chordSymbol, shorthand)
   chordSymbol.hidden = !shorthand
+  if (nameChanged || symbolChanged) {
+    fitChordLabel()
+    if (!reducedMotion.matches) {
+      gsap.fromTo(chordLabel, { y: 8, opacity: 0.65 }, {
+        y: 0, opacity: 1, duration: 0.22, ease: 'power2.out',
+        overwrite: 'auto', clearProps: 'opacity,transform',
+      })
+    }
+  }
   setText(alternateNames, alternatives.length ? 'Also matches ' + alternatives.join(' · ') : '')
   alternateNames.hidden = !alternatives.length
   chord.classList.toggle('idle', !active.length)
@@ -79,6 +114,12 @@ function setKeyPressed(note, pressed) {
   const key = keys.get(note)
   key.classList.toggle('active', pressed)
   key.setAttribute('aria-pressed', String(pressed))
+  if (pressed && !reducedMotion.matches) {
+    gsap.fromTo(key.firstElementChild, { y: 5 }, {
+      y: 0, duration: 0.18, ease: 'power2.out',
+      overwrite: 'auto', clearProps: 'transform',
+    })
+  }
 }
 
 function revealNotes(active, latest) {
