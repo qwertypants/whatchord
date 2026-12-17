@@ -35,10 +35,12 @@
   --white-key-ink: #202a24;
   --white-key-active: #a9d8bc;
   --white-key-guide: #9dc5f5;
+  --white-key-triad: #f7afa0;
   --black-key: #27322c;
   --black-key-ink: #fffdf8;
   --black-key-active: #216e53;
   --black-key-guide: #275898;
+  --black-key-triad: #923e39;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -68,9 +70,11 @@
     --white-key-ink: #17251c;
     --white-key-active: #8fcea8;
     --white-key-guide: #8abafa;
+    --white-key-triad: #f5a08e;
     --black-key: #293a31;
     --black-key-active: #287455;
     --black-key-guide: #305f9c;
+    --black-key-triad: #a64f46;
   }
 }
 
@@ -285,12 +289,6 @@ button:focus-visible {
   visibility: hidden;
 }
 .key.active::before { visibility: visible; }
-.key.scale-guide::before {
-  visibility: visible;
-  border-width: 2px;
-  border-radius: 0;
-  transform: rotate(45deg);
-}
 .key kbd { font: inherit; font-size: 0.75em; font-weight: 450; }
 .white {
   left: calc(var(--position) * var(--white-width));
@@ -313,6 +311,8 @@ button:focus-visible {
 }
 .white.scale-guide { background: var(--white-key-guide); }
 .black.scale-guide { background: var(--black-key-guide); }
+.white.triad-guide { background: var(--white-key-triad); }
+.black.triad-guide { background: var(--black-key-triad); }
 .white.active { background: var(--white-key-active); }
 .black.active { background: var(--black-key-active); }
 .keyboard-footer {

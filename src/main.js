@@ -186,17 +186,21 @@ const notes = createNotes((active, started, stopped) => {
 function updateScaleGuide() {
   const root = soundingNotes.length === 1 ? soundingNotes[0] : undefined
   const intervals = scaleIntervals[scaleMode.value]
-  const next = root !== undefined && intervals
-    ? intervals.map(interval => root + interval).filter(note => note <= highestMidiNote)
-    : []
-  for (const note of guidedNotes) keys.get(note).classList.remove('scale-guide')
-  for (const note of next) keys.get(note).classList.add('scale-guide')
+  const scaleNotes = root !== undefined && intervals ? intervals.map(interval => root + interval) : []
+  const triadNotes = scaleNotes.length ? [scaleNotes[1], scaleNotes[3]] : []
+  const next = scaleNotes.filter(note => note <= highestMidiNote)
+  for (const note of guidedNotes) keys.get(note).classList.remove('scale-guide', 'triad-guide')
+  for (const note of next) {
+    keys.get(note).classList.add(triadNotes.includes(note) ? 'triad-guide' : 'scale-guide')
+  }
   const changed = next.length !== guidedNotes.length || next.some((note, index) => note !== guidedNotes[index])
   guidedNotes = next
   scaleList.hidden = !next.length
   if (next.length) {
     const name = scaleMode.selectedOptions[0].textContent.toLowerCase()
-    setText(scaleList, noteName(root) + ' ' + name + ' scale · ' + [root, ...next].map(note => noteName(note)).join(' '))
+    const scale = [root, ...scaleNotes].map(note => noteName(note)).join(' ')
+    const triad = [root, ...triadNotes].map(note => noteName(note)).join(' ')
+    setText(scaleList, noteName(root) + ' ' + name + ' scale · ' + scale + ' · Triad ' + triad)
   }
   return changed
 }
