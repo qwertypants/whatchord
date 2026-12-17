@@ -4,6 +4,10 @@
   background: var(--page);
   color: var(--ink);
   --page: #f4f0e7;
+  --page-single: #dceaf7;
+  --page-major: #dcebd6;
+  --page-minor: #ebe0f3;
+  --page-tense: #f5e3c4;
   --ink: #202a24;
   --muted: #47564c;
   --surface: #fffdf8;
@@ -26,6 +30,10 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #151d19;
+    --page-single: #182b3b;
+    --page-major: #203526;
+    --page-minor: #30243d;
+    --page-tense: #3a2c1c;
     --ink: #f2f3ec;
     --muted: #b7c5ba;
     --surface: #242f29;
@@ -49,8 +57,8 @@ main {
   min-height: 100svh;
   display: grid;
   grid-template-rows: minmax(min-content, 1fr) auto;
-  gap: clamp(1.5rem, 5svh, 4rem);
-  padding: clamp(1rem, 3vw, 3rem);
+  gap: clamp(1rem, 3svh, 2.5rem);
+  padding: clamp(1rem, 3svh, 2.5rem) clamp(1rem, 3vw, 3rem);
 }
 main > * { min-width: 0; }
 .readout {
@@ -105,7 +113,7 @@ main > * { min-width: 0; }
   font-size: clamp(0.875rem, 1.5vw, 1.25rem);
 }
 #piano-help {
-  margin: 0 0 0.85rem;
+  margin: 1rem 0 0;
   color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.5;
@@ -117,15 +125,15 @@ main > * { min-width: 0; }
   box-shadow: 0 0.35rem 0 var(--key-divider);
 }
 #keyboard {
-  --white-width: max(38px, 12.5cqw);
-  --black-width: max(24px, 9cqw);
+  --white-width: clamp(38px, 13.5cqw, 7.25svh);
+  --black-width: calc(var(--white-width) * 0.55);
   width: calc(var(--white-count) * var(--white-width));
   position: relative;
-  height: clamp(9rem, 30svh, 24rem);
+  height: calc(var(--white-width) * 6.5);
   background: var(--key-divider);
   border-radius: 0.7rem;
   isolation: isolate;
-  touch-action: pinch-zoom;
+  touch-action: pan-x pinch-zoom;
 }
 button { font: inherit; cursor: pointer; }
 button:focus-visible {
@@ -181,7 +189,7 @@ button:focus-visible {
   left: calc(var(--position) * var(--white-width) - var(--black-width) / 2);
   z-index: 1;
   width: var(--black-width);
-  height: 61%;
+  height: 60%;
   background: var(--black-key);
   color: var(--black-key-ink);
   border-radius: 0 0 0.38rem 0.38rem;
@@ -190,8 +198,27 @@ button:focus-visible {
 .black.scale-guide { background: var(--black-key-guide); }
 .white.active { background: var(--white-key-active); }
 .black.active { background: var(--black-key-active); }
-.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.45rem; }
-.controls button, .controls select {
+.keyboard-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.85rem;
+}
+#settings {
+  inset: auto clamp(1rem, 3vw, 3rem) clamp(4.75rem, 9svh, 6rem) auto;
+  margin: 0;
+  padding: 1rem;
+  width: min(26rem, 100% - 2rem);
+  max-height: min(60svh, 100% - 6rem);
+  overflow: auto;
+  border: 1px solid var(--control-border);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0.75rem 2.5rem #0003;
+}
+#settings-title { margin: 0 0 0.7rem; font-size: 1rem; }
+.controls { display: grid; justify-items: start; gap: 0.6rem; }
+.keyboard-footer button, .controls button, .controls select {
   padding: 0.55rem 0.85rem;
   border: 1px solid var(--control-border);
   border-radius: 0.4rem;
@@ -230,16 +257,14 @@ button:focus-visible {
 }
 #midi-status[data-state="connected"] { color: var(--accent); }
 #midi-status[data-state="connected"]::before { background: currentColor; }
-.alternatives-slot {
-  margin: 0.9rem 0 0;
-  height: 2.625rem;
-}
 #alternatives {
+  margin-top: 0.75rem;
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
 @media (forced-colors: active) {
+  :root { background: Canvas !important; }
   button:focus-visible { outline-color: Highlight; }
   .key.active::before { border-color: ButtonText; }
   .controls button[aria-pressed="true"] {

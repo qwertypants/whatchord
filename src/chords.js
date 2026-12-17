@@ -26,9 +26,12 @@ const shapes = all().map(type => {
   const symbol = type.aliases[0]
   const rank = familiarOrder.indexOf(symbol)
   const notation = readableSymbols.get(symbol) ?? symbol.replaceAll('#', '♯').replace(/b(?=\d)/g, '♭')
+  const dominant = type.intervals.includes('3M') && type.intervals.includes('7m')
+  const tense = dominant || symbol.includes('sus') || ['Diminished', 'Augmented'].includes(type.quality)
   return {
     suffix: familiarNames.get(symbol) ?? notation,
     shorthand: symbol === 'M' ? '' : notation,
+    color: tense ? 'tense' : type.quality.toLowerCase(),
     rank: rank < 0 ? familiarOrder.length : rank,
     mask: type.chroma.split('').reduce((mask, bit, interval) => mask | (Number(bit) << interval), 0),
   }
@@ -39,11 +42,11 @@ export function noteName(note, octave = false) {
 }
 
 export function identifyChord(notes) {
-  if (!notes.length) return { name: 'Play a chord', shorthand: '', alternatives: [] }
+  if (!notes.length) return { name: 'Play a chord', shorthand: '', alternatives: [], color: 'neutral' }
 
   const bass = Math.min(...notes) % 12
   const pitches = new Set(notes.map(note => note % 12))
-  if (pitches.size === 1) return { name: noteName(bass), shorthand: '', alternatives: [] }
+  if (pitches.size === 1) return { name: noteName(bass), shorthand: '', alternatives: [], color: 'single' }
 
   const roots = [bass, ...[...pitches].filter(root => root !== bass).sort((a, b) => a - b)]
   const matches = []
@@ -55,6 +58,7 @@ export function identifyChord(notes) {
       matches.push({
         name: noteName(root) + shape.suffix + inversion,
         shorthand: noteName(root) + shape.shorthand + inversion,
+        color: shape.color,
         rank: shape.rank,
         inversion,
       })
@@ -67,5 +71,5 @@ export function identifyChord(notes) {
   })
   const [name = 'No chord match', ...alternatives] = new Set(matches.map(match => match.name))
   const shorthand = matches[0]?.shorthand ?? ''
-  return { name, shorthand: shorthand === name ? '' : shorthand, alternatives }
+  return { name, shorthand: shorthand === name ? '' : shorthand, alternatives, color: matches[0]?.color ?? 'neutral' }
 }

@@ -49,6 +49,21 @@ test('recognizes every catalog type in every key and bass position', () => {
   }
 })
 
+test('classifies the displayed chord for the background tint', () => {
+  const cases = [
+    [[], 'neutral'],
+    [[72], 'single'],
+    [[64, 67, 72], 'major'],
+    [[60, 63, 67], 'minor'],
+    [[60, 64, 67, 70], 'tense'],
+    [[60, 63, 66], 'tense'],
+    [[60, 64, 68], 'tense'],
+    [[60, 65, 67], 'tense'],
+    [[60, 61, 62], 'neutral'],
+  ]
+  for (const [notes, color] of cases) assert.equal(identifyChord(notes).color, color)
+})
+
 test('releases a pitch only when every source holding it is released', () => {
   let changes
   const notes = createNotes((...args) => { changes = args })

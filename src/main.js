@@ -12,6 +12,9 @@ const chordSymbol = document.querySelector('#chord-symbol')
 const chordLabel = document.querySelector('.chord-label')
 const readout = document.querySelector('.readout')
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const darkTheme = window.matchMedia('(prefers-color-scheme: dark)')
+const forcedColors = window.matchMedia('(forced-colors: active)')
+const page = document.documentElement
 const noteList = document.querySelector('#notes')
 const scaleList = document.querySelector('#scale-notes')
 const scaleMode = document.querySelector('#scale-mode')
@@ -32,6 +35,7 @@ const pointers = new Map()
 const midiInputs = new Map()
 let soundingNotes = []
 let guidedNotes = []
+let pageTint = 'neutral'
 
 function setText(element, text) {
   if (element.textContent === text) return false
@@ -54,16 +58,41 @@ function settleMotion() {
   const targets = [chordLabel, ...keyboard.querySelectorAll('.key > span')]
   gsap.killTweensOf(targets)
   gsap.set(targets, { clearProps: 'opacity,transform' })
+  updatePageTint(false)
+}
+
+function updatePageTint(animate) {
+  gsap.killTweensOf(page, 'backgroundColor')
+  if (forcedColors.matches || (!animate && pageTint === 'neutral')) {
+    page.style.removeProperty('background-color')
+    return
+  }
+  const palette = getComputedStyle(page)
+  const backgroundColor = palette.getPropertyValue('--page-' + pageTint).trim()
+    || palette.getPropertyValue('--page').trim()
+  if (!animate || reducedMotion.matches) {
+    gsap.set(page, { backgroundColor })
+    return
+  }
+  gsap.to(page, {
+    backgroundColor, duration: 0.3, ease: 'power2.out', overwrite: 'auto',
+  })
 }
 
 reducedMotion.addEventListener('change', settleMotion)
+darkTheme.addEventListener('change', () => updatePageTint(false))
+forcedColors.addEventListener('change', () => updatePageTint(false))
 window.addEventListener('pagehide', settleMotion)
 
 const notes = createNotes((active, started, stopped) => {
   soundingNotes = active
   stopped.forEach(releaseNote)
   started.forEach(playNote)
-  const { name, shorthand, alternatives } = identifyChord(active)
+  const { name, shorthand, alternatives, color } = identifyChord(active)
+  if (color !== pageTint) {
+    pageTint = color
+    updatePageTint(true)
+  }
   const nameChanged = setText(chord, name)
   const symbolChanged = setText(chordSymbol, shorthand)
   chordSymbol.hidden = !shorthand
