@@ -90,6 +90,12 @@ main > * { min-width: 0; }
   color: var(--muted);
   font-size: clamp(1rem, 2vw, 2rem);
 }
+#scale-notes {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: clamp(0.875rem, 1.5vw, 1.25rem);
+  overflow-wrap: anywhere;
+}
 #piano-help {
   margin: 0 0 0.85rem;
   color: var(--muted);
@@ -146,6 +152,12 @@ button:focus-visible {
   visibility: hidden;
 }
 .key.active::before { visibility: visible; }
+.key.scale-guide::before {
+  visibility: visible;
+  border-width: 2px;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
 .key kbd { font: inherit; font-size: 0.75em; font-weight: 450; }
 .white {
   left: calc(var(--position) * var(--white-width));
@@ -169,13 +181,25 @@ button:focus-visible {
 .white.active { background: var(--white-key-active); }
 .black.active { background: var(--black-key-active); }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.45rem; }
-.controls button {
+.controls button, .controls select {
   padding: 0.55rem 0.85rem;
   border: 1px solid var(--control-border);
   border-radius: 0.4rem;
   background: var(--surface);
   color: inherit;
   min-height: 44px;
+}
+.scale-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.controls select { font: inherit; cursor: pointer; }
+.controls select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .controls button[aria-disabled="true"] { cursor: default; }
 .controls button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }

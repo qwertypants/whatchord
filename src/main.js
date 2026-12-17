@@ -9,6 +9,8 @@ const viewport = document.querySelector('#keyboard-viewport')
 const chord = document.querySelector('#chord')
 const chordSymbol = document.querySelector('#chord-symbol')
 const noteList = document.querySelector('#notes')
+const scaleList = document.querySelector('#scale-notes')
+const scaleMode = document.querySelector('#scale-mode')
 const alternateNames = document.querySelector('#alternatives')
 const hold = document.querySelector('#hold')
 const connect = document.querySelector('#connect')
@@ -16,16 +18,23 @@ const midiStatus = document.querySelector('#midi-status')
 const shortcuts = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K']
 const middleC = 60
 const highestMidiNote = 127
+const scaleIntervals = {
+  major: [2, 4, 5, 7, 9, 11],
+  minor: [2, 3, 5, 7, 8, 10],
+}
 const keyCodes = new Map(shortcuts.map((letter, index) => ['Key' + letter, middleC + index]))
 const keys = new Map()
 const pointers = new Map()
 const midiInputs = new Map()
+let soundingNotes = []
+let guidedNotes = []
 
 function setText(element, text) {
   if (element.textContent !== text) element.textContent = text
 }
 
 const notes = createNotes((active, started, stopped) => {
+  soundingNotes = active
   stopped.forEach(releaseNote)
   started.forEach(playNote)
   const { name, shorthand, alternatives } = identifyChord(active)
@@ -38,7 +47,32 @@ const notes = createNotes((active, started, stopped) => {
   setText(noteList, active.map(note => noteName(note, true)).join(' · '))
   for (const note of stopped) setKeyPressed(note, false)
   for (const note of started) setKeyPressed(note, true)
-  if (started.length) revealNotes(active, started.at(-1))
+  const guideChanged = updateScaleGuide()
+  if (started.length || (guideChanged && guidedNotes.length)) {
+    revealNotes(guidedNotes.length ? [...active, ...guidedNotes] : active, started.at(-1) ?? active[0])
+  }
+})
+
+function updateScaleGuide() {
+  const root = soundingNotes.length === 1 ? soundingNotes[0] : undefined
+  const intervals = scaleIntervals[scaleMode.value]
+  const next = root !== undefined && intervals
+    ? intervals.map(interval => root + interval).filter(note => note <= highestMidiNote)
+    : []
+  for (const note of guidedNotes) keys.get(note).classList.remove('scale-guide')
+  for (const note of next) keys.get(note).classList.add('scale-guide')
+  const changed = next.length !== guidedNotes.length || next.some((note, index) => note !== guidedNotes[index])
+  guidedNotes = next
+  scaleList.hidden = !next.length
+  if (next.length) {
+    const name = scaleMode.selectedOptions[0].textContent.toLowerCase()
+    setText(scaleList, noteName(root) + ' ' + name + ' scale · ' + [root, ...next].map(note => noteName(note)).join(' '))
+  }
+  return changed
+}
+
+scaleMode.addEventListener('change', () => {
+  if (updateScaleGuide() && guidedNotes.length) revealNotes([...soundingNotes, ...guidedNotes], soundingNotes[0])
 })
 
 function setKeyPressed(note, pressed) {

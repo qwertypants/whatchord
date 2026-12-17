@@ -19,6 +19,7 @@
         <span id="chord-symbol" hidden></span>
       </div>
       <p id="notes"></p>
+      <p id="scale-notes" hidden></p>
     </div>
     <section aria-label="Piano">
       <p id="piano-help">Scroll sideways to see more octaves. Tab to a piano key. Use Space or Enter to hold or release it. Letter shortcuts work while a piano key has focus.</p>
@@ -29,6 +30,14 @@
         <button id="hold" type="button" aria-pressed="false">Hold notes</button>
         <button id="connect" type="button">Connect MIDI</button>
         <span id="midi-status" role="status" data-state="off">MIDI off</span>
+        <label class="scale-control">
+          Scale guide
+          <select id="scale-mode">
+            <option value="major">Major</option>
+            <option value="minor">Natural minor</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
       </div>
       <p id="alternatives" hidden></p>
     </section>
