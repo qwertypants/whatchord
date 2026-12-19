@@ -5,6 +5,7 @@ import { identifyChord, noteName } from './chords.js'
 import { enableAudio, playNote, releaseNote } from './audio.js'
 import { createNotes } from './notes.js'
 import { trackMidi } from './midi.js'
+import { createNoteVisual } from './note-visual.js'
 
 gsap.registerPlugin(SplitText)
 
@@ -19,6 +20,11 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const darkTheme = window.matchMedia('(prefers-color-scheme: dark)')
 const forcedColors = window.matchMedia('(forced-colors: active)')
 const page = document.documentElement
+const visualToggle = document.querySelector('#visual-mode')
+const settings = document.querySelector('#settings')
+const pianoHelp = document.querySelector('#piano-help')
+const visualHelp = document.querySelector('#visual-help')
+const noteVisual = createNoteVisual(document.querySelector('#note-visual'), reducedMotion)
 const noteList = document.querySelector('#notes')
 const scaleList = document.querySelector('#scale-notes')
 const scaleMode = document.querySelector('#scale-mode')
@@ -39,6 +45,8 @@ const pointers = new Map()
 const midiInputs = new Map()
 let soundingNotes = []
 let guidedNotes = []
+let visualMode = false
+let pianoScroll = 0
 let pageTint = 'neutral'
 let chordTransition
 let chordSplit
@@ -138,7 +146,7 @@ function settleMotion() {
 
 function updatePageTint(animate) {
   gsap.killTweensOf(page, 'backgroundColor,--water-glow')
-  if (forcedColors.matches || (!animate && pageTint === 'neutral')) {
+  if (visualMode || forcedColors.matches || (!animate && pageTint === 'neutral')) {
     page.style.removeProperty('background-color')
     page.style.removeProperty('--water-glow')
     return
@@ -167,10 +175,12 @@ const notes = createNotes((active, started, stopped) => {
   const { name, shorthand, alternatives, color } = identifyChord(active)
   if (color !== pageTint) {
     pageTint = color
-    updatePageTint(true)
+    if (!visualMode) updatePageTint(true)
   }
   pendingChord = { name, shorthand, idle: !active.length }
-  if (reducedMotion.matches) renderChord(false)
+  if (visualMode) {
+    if (started.length || stopped.length) noteVisual.setNotes(active)
+  } else if (reducedMotion.matches) renderChord(false)
   else if (!chordFrame) chordFrame = requestAnimationFrame(() => renderChord(true))
   setText(alternateNames, alternatives.length ? 'Also matches ' + alternatives.join(' · ') : '')
   alternateNames.hidden = !alternatives.length
@@ -213,7 +223,7 @@ function setKeyPressed(note, pressed) {
   const key = keys.get(note)
   key.classList.toggle('active', pressed)
   key.setAttribute('aria-pressed', String(pressed))
-  if (pressed && !reducedMotion.matches) {
+  if (pressed && !visualMode && !reducedMotion.matches) {
     gsap.fromTo(key.firstElementChild, { y: 5 }, {
       y: 0, duration: 0.18, ease: 'power2.out',
       overwrite: 'auto', clearProps: 'transform',
@@ -222,6 +232,7 @@ function setKeyPressed(note, pressed) {
 }
 
 function revealNotes(active, latest) {
+  if (visualMode) return
   const octaveStart = latest - latest % 12
   const octaveEnd = Math.min(octaveStart + 11, highestMidiNote)
   const keyboardLeft = keyboard.getBoundingClientRect().left
@@ -306,14 +317,41 @@ for (let note = 0; note <= highestMidiNote; note++) {
 keyboard.style.setProperty('--white-count', whiteCount)
 viewport.scrollLeft = keys.get(middleC).offsetLeft
 
+if (noteVisual) {
+  visualToggle.addEventListener('click', () => {
+    visualMode = !visualMode
+    if (visualMode) pianoScroll = viewport.scrollLeft
+    visualToggle.setAttribute('aria-pressed', String(visualMode))
+    page.toggleAttribute('data-visual-mode', visualMode)
+    viewport.hidden = visualMode
+    readout.hidden = visualMode
+    pianoHelp.hidden = visualMode
+    visualHelp.hidden = !visualMode
+
+    if (visualMode) {
+      pointers.clear()
+      notes.clear('pointer:')
+      settleMotion()
+      noteVisual.show(soundingNotes)
+    } else {
+      noteVisual.hide()
+      notes.clear('key:')
+      settleMotion()
+      viewport.scrollLeft = pianoScroll
+      if (soundingNotes.length) revealNotes([...soundingNotes, ...guidedNotes], soundingNotes.at(-1))
+    }
+  })
+} else visualToggle.hidden = true
+
 hold.addEventListener('click', () => {
   const enabled = hold.getAttribute('aria-pressed') !== 'true'
   hold.setAttribute('aria-pressed', String(enabled))
   if (!enabled) notes.clear('hold:')
 })
 
-keyboard.addEventListener('keydown', event => {
+window.addEventListener('keydown', event => {
   if (!keyCodes.has(event.code) || event.ctrlKey || event.altKey || event.metaKey) return
+  if (visualMode ? settings.matches(':popover-open') : !event.composedPath().includes(keyboard)) return
   event.preventDefault()
   if (event.repeat) return
   wakeAudio()
@@ -322,8 +360,12 @@ keyboard.addEventListener('keydown', event => {
 keyboard.addEventListener('focusout', event => {
   if (!keyboard.contains(event.relatedTarget)) notes.clear('key:')
 })
+settings.addEventListener('beforetoggle', event => {
+  if (visualMode && event.newState === 'open') notes.clear('key:')
+})
 window.addEventListener('keyup', event => {
-  if (keyCodes.has(event.code)) notes.stop('key:' + event.code)
+  const source = 'key:' + event.code
+  if (notes.has(source)) notes.stop(source)
 })
 
 function releaseTransientNotes() {

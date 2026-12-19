@@ -98,6 +98,7 @@ main > * { min-width: 0; }
   align-items: center;
   text-align: center;
 }
+.readout[hidden], .icon-button[hidden] { display: none; }
 .chord-stage {
   position: relative;
   display: grid;
@@ -233,7 +234,7 @@ main > * { min-width: 0; }
   grid-row: 3;
   font-size: clamp(0.875rem, 1.5vw, 1.25rem);
 }
-#piano-help {
+#piano-help, #visual-help {
   margin: 1rem 0 0;
   color: var(--muted);
   font-size: 0.875rem;
@@ -318,8 +319,55 @@ button:focus-visible {
 .keyboard-footer {
   display: flex;
   justify-content: flex-end;
+  gap: 0.5rem;
   margin-top: 0.85rem;
 }
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  color: inherit;
+}
+.icon-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-button:hover { color: var(--accent); border-color: currentColor; }
+
+:root[data-visual-mode] { background: #070916; }
+#note-visual {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+[data-visual-mode] main { grid-template-rows: 1fr; }
+[data-visual-mode] main > section { align-self: end; }
+[data-visual-mode] .keyboard-footer { position: relative; }
+[data-visual-mode] .icon-button {
+  background: #10182c;
+  border-color: #617087;
+  color: #dce7fd;
+}
+[data-visual-mode] .icon-button:hover { border-color: #dce7fd; }
+[data-visual-mode] .icon-button[aria-pressed="true"] {
+  background: #b9edec;
+  border-color: #b9edec;
+  color: #122639;
+}
+[data-visual-mode] .scale-settings,
+[data-visual-mode] #alternatives { display: none; }
 #settings {
   inset: auto clamp(1rem, 3vw, 3rem) clamp(4.75rem, 9svh, 6rem) auto;
   margin: 0;
@@ -335,7 +383,7 @@ button:focus-visible {
 }
 #settings-title { margin: 0 0 0.7rem; font-size: 1rem; }
 .controls { display: grid; justify-items: start; gap: 0.6rem; }
-.keyboard-footer button, .controls button, .controls select {
+.controls button, .controls select {
   padding: 0.55rem 0.85rem;
   border: 1px solid var(--control-border);
   border-radius: 0.4rem;
@@ -414,7 +462,8 @@ button:focus-visible {
   button:focus-visible { outline-color: Highlight; }
   .key.active::before { border-color: ButtonText; }
   .key-legend { display: none; }
-  .controls button[aria-pressed="true"] {
+  .controls button[aria-pressed="true"],
+  [data-visual-mode] .icon-button[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
