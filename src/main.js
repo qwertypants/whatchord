@@ -233,15 +233,15 @@ function settleMotion() {
 }
 
 function updatePageTint(animate) {
-  gsap.killTweensOf(page, 'backgroundColor,--water-glow')
+  gsap.killTweensOf(page, '--water-base,--water-glow')
   if (visualMode || forcedColors.matches || (!animate && pageTint === 'neutral')) {
-    page.style.removeProperty('background-color')
+    page.style.removeProperty('--water-base')
     page.style.removeProperty('--water-glow')
     return
   }
   const palette = getComputedStyle(page)
   const color = token => (palette.getPropertyValue(token + '-' + pageTint) || palette.getPropertyValue(token)).trim()
-  const colors = { backgroundColor: color('--page'), '--water-glow': color('--glow') }
+  const colors = { '--water-base': color('--page'), '--water-glow': color('--glow') }
   if (!animate || reducedMotion.matches) {
     gsap.set(page, colors)
     return

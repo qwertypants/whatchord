@@ -2,10 +2,6 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   background-color: var(--page);
-  background-image:
-    radial-gradient(ellipse at 50% -25%, var(--water-glow), transparent 73%),
-    radial-gradient(ellipse at 0% 85%, var(--water-edge), transparent 63%);
-  background-attachment: fixed;
   color: var(--ink);
   --page: #bcd9e4;
   --page-single: #b7d8ef;
@@ -17,6 +13,7 @@
   --glow-major: #edffe1;
   --glow-minor: #f6ebff;
   --glow-tense: #fff4d8;
+  --water-base: var(--page);
   --water-glow: var(--glow);
   --water-edge: #569bc33d;
   --jelly-light: #e6fff7;
@@ -41,6 +38,19 @@
   --black-key-active: #216e53;
   --black-key-guide: #275898;
   --black-key-triad: #923e39;
+}
+
+/* Chrome uses the root background to theme the installed app window. */
+:root::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% -25%, var(--water-glow), transparent 73%),
+    radial-gradient(ellipse at 0% 85%, var(--water-edge), transparent 63%),
+    var(--water-base);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -355,7 +365,7 @@ button:focus-visible {
 }
 .icon-button:hover { color: var(--accent); border-color: currentColor; }
 
-:root[data-visual-mode] { background: #070916; }
+:root[data-visual-mode]::before { background: #070916; }
 #visual-stage {
   position: fixed;
   inset: 0;
@@ -509,6 +519,7 @@ button:focus-visible {
 
 @media (forced-colors: active) {
   :root { background: Canvas !important; }
+  :root::before { display: none; }
   .jellyfish, .bubble { color: CanvasText; }
   .jellyfish-bell { background: Canvas; box-shadow: none; }
   button:focus-visible { outline-color: Highlight; }
