@@ -80,6 +80,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
+[data-motion-boot] main { visibility: hidden; }
 main {
   min-height: 100svh;
   display: grid;
@@ -106,6 +107,7 @@ main > * { min-width: 0; }
   place-items: center;
   height: 100%;
   overflow: clip;
+  perspective: 680px;
 }
 .chord-label {
   display: flex;
@@ -289,6 +291,15 @@ button:focus-visible {
   border-radius: 50%;
   visibility: hidden;
 }
+.key::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(0deg, transparent, currentColor 82%);
+  opacity: var(--key-flash, 0);
+  pointer-events: none;
+}
 .key.active::before { visibility: visible; }
 .key kbd { font: inherit; font-size: 0.75em; font-weight: 450; }
 .white {
@@ -352,6 +363,35 @@ button:focus-visible {
   height: 100%;
   pointer-events: none;
 }
+.visual-chord {
+  position: fixed;
+  z-index: 1;
+  top: max(clamp(1rem, 4svh, 2.75rem), env(safe-area-inset-top));
+  inset-inline: 1rem;
+  display: grid;
+  justify-items: center;
+  color: #edf1ff;
+  font-size: clamp(1.125rem, 2.6vw, 1.8rem);
+  font-weight: 550;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 1px 8px #070916, 0 2px 14px #070916;
+  pointer-events: none;
+}
+.visual-chord[hidden] { display: none; }
+.visual-chord-line {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.visual-chord-symbol {
+  margin-inline-start: 0.35em;
+  color: #c3d0eb;
+  font-size: 0.72em;
+  white-space: nowrap;
+}
 [data-visual-mode] main { grid-template-rows: 1fr; }
 [data-visual-mode] main > section { align-self: end; }
 [data-visual-mode] .keyboard-footer { position: relative; }
@@ -380,6 +420,11 @@ button:focus-visible {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 0.75rem 2.5rem #0003;
+  transform-origin: bottom right;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #settings { transition: display 0.24s allow-discrete, overlay 0.24s allow-discrete; }
+  #settings:not(:popover-open) { opacity: 0; }
 }
 #settings-title { margin: 0 0 0.7rem; font-size: 1rem; }
 .controls { display: grid; justify-items: start; gap: 0.6rem; }

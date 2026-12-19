@@ -16,10 +16,24 @@
   <meta property="og:url" content="https://qwertypants.github.io/whatchord/">
   <meta property="og:title" content="WhatChord – Piano Chord Identifier">
   <meta property="og:description" content="Play a chord and see its name, notes, and scale guide. Explore with an on-screen piano, computer keyboard, or MIDI controller.">
+  <script>
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const page = document.documentElement
+      setTimeout(() => page.removeAttribute('data-motion-boot'), 850)
+      page.setAttribute('data-motion-boot', '')
+    }
+  </script>
 </head>
 <body>
   <canvas id="note-visual" aria-hidden="true" hidden></canvas>
+  <div class="visual-chord" role="status" aria-atomic="true" hidden>
+    <div class="visual-chord-line visual-chord-previous" aria-hidden="true"></div>
+    <div class="visual-chord-line visual-chord-current">
+      <span id="visual-chord-name"></span><span id="visual-chord-symbol" class="visual-chord-symbol" hidden></span>
+    </div>
+  </div>
   <main>
+    <noscript><p>Enable JavaScript to play WhatChord.</p></noscript>
     <div class="readout" role="status" aria-atomic="true">
       <div class="idle-scene" data-active aria-hidden="true">
         <div class="jellyfish">
@@ -60,6 +74,7 @@
           <button id="hold" type="button" aria-pressed="false" autofocus>Hold notes</button>
           <button id="connect" type="button">Connect MIDI</button>
           <span id="midi-status" role="status" data-state="off">MIDI off</span>
+          <button id="pause-visual" type="button" aria-pressed="false" hidden>Pause visual motion</button>
           <div class="scale-settings">
             <label class="scale-control">
               Scale guide

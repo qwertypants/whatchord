@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { all } from '@tonaljs/chord-type'
 import { identifyChord, noteName } from '../src/chords.js'
-import { trackMidi } from '../src/midi.js'
+import { controlValue, trackMidi } from '../src/midi.js'
 import { createNotes } from '../src/notes.js'
 
 test('names chords, inversions, doubled pitches, and unmatched notes', () => {
@@ -95,4 +95,73 @@ test('MIDI handles velocity zero, per-channel sustain, retrigger, and disconnect
   tracker.message([0x90, 88, 100])
   tracker.clear()
   assert.deepEqual(active, [60])
+})
+
+test('MIDI keeps each performance voice and its expression independent', () => {
+  const attacks = []
+  const notes = createNotes(() => {}, (source, voice) => {
+    if (voice) attacks.push([source, voice])
+  })
+  const piano = trackMidi(notes, 'piano:', { port: 0 })
+  const other = trackMidi(notes, 'other:', { port: 1 })
+  piano.message([0x90, 60, 20])
+  piano.message([0x91, 60, 90])
+  other.message([0x90, 60, 127])
+  const [quiet, strong, secondInput] = attacks.map(([, voice]) => voice.expression)
+  assert.equal(quiet.velocity, 20 / 127)
+  assert.equal(strong.velocity, 90 / 127)
+  assert.equal(secondInput.channel.port, 1)
+
+  piano.message([0xa0, 60, 100])
+  piano.message([0xd0, 74])
+  piano.message([0xe0, 127, 127])
+  piano.message([0xb0, 10, 48])
+  piano.message([0xb0, 42, 60])
+  piano.message([0xb0, 32, 3])
+  piano.message([0xc0, 18])
+  assert.equal(quiet.pressure, 100 / 127)
+  assert.equal(quiet.channel.pressure, 74 / 127)
+  assert.equal(quiet.channel.bend, 1)
+  assert.equal(controlValue(quiet.channel, 10), (48 * 128 + 60) / 16383)
+  assert.equal(quiet.channel.program, 18)
+  assert.equal(quiet.channel.bank, 3)
+  assert.equal(strong.pressure, 0)
+  assert.equal(strong.channel.bend, 0)
+  assert.equal(secondInput.channel.bend, 0)
+
+  piano.message([0xb0, 64, 125])
+  piano.message([0x80, 60, 95])
+  assert.equal(quiet.held, false)
+  assert.equal(quiet.releaseVelocity, 95 / 127)
+  assert.equal([...notes.voices()].length, 3)
+  piano.message([0x90, 60, 116])
+  assert.equal(attacks.at(-1)[1].expression.velocity, 116 / 127)
+  piano.message([0xb0, 120, 0])
+  assert.deepEqual([...notes.voices()].map(([source]) => source), ['piano:1:60', 'other:0:60'])
+})
+
+test('MIDI handles sostenuto, MPE master controls, and an external clock', () => {
+  const notes = createNotes(() => {})
+  const tracker = trackMidi(notes, 'midi:')
+  tracker.message([0xb0, 101, 0])
+  tracker.message([0xb0, 100, 6])
+  tracker.message([0xb0, 6, 3])
+  tracker.message([0x91, 65, 90])
+  tracker.message([0xb0, 66, 127])
+  tracker.message([0x91, 69, 90])
+  tracker.message([0x81, 65, 0])
+  tracker.message([0x81, 69, 0])
+  const [, held] = [...notes.voices()][0]
+  assert.equal(held.note, 65)
+  assert.equal(held.expression.channel.master.index, 0)
+  assert.equal([...notes.voices()].length, 1)
+  tracker.message([0xb0, 66, 0])
+  assert.equal([...notes.voices()].length, 0)
+
+  tracker.message([0xfa], 0)
+  for (let i = 0; i <= 24; i++) tracker.message([0xf8], 20 * i)
+  assert.equal(tracker.beat(480), 1)
+  assert.ok(tracker.beat(540) < 1)
+  tracker.message([0xfc], 555)
+  assert.equal(tracker.beat(560), undefined)
 })

@@ -6,6 +6,7 @@ import { enableAudio, playNote, releaseNote } from './audio.js'
 import { createNotes } from './notes.js'
 import { trackMidi } from './midi.js'
 import { createNoteVisual } from './note-visual.js'
+import { createStageMotion } from './stage-motion.js'
 
 gsap.registerPlugin(SplitText)
 
@@ -21,10 +22,19 @@ const darkTheme = window.matchMedia('(prefers-color-scheme: dark)')
 const forcedColors = window.matchMedia('(forced-colors: active)')
 const page = document.documentElement
 const visualToggle = document.querySelector('#visual-mode')
+const canvas = document.querySelector('#note-visual')
+const visualChord = document.querySelector('.visual-chord')
+const visualChordLine = visualChord.querySelector('.visual-chord-current')
+const visualChordPrevious = visualChord.querySelector('.visual-chord-previous')
+const visualChordName = document.querySelector('#visual-chord-name')
+const visualChordSymbol = document.querySelector('#visual-chord-symbol')
+const footer = document.querySelector('.keyboard-footer')
 const settings = document.querySelector('#settings')
+const pauseVisual = document.querySelector('#pause-visual')
 const pianoHelp = document.querySelector('#piano-help')
 const visualHelp = document.querySelector('#visual-help')
-const noteVisual = createNoteVisual(document.querySelector('#note-visual'), reducedMotion)
+const noteVisual = createNoteVisual(canvas, reducedMotion, readMidiBeat)
+const stageMotion = createStageMotion({ page, readout, viewport, footer, canvas, settings, reducedMotion })
 const noteList = document.querySelector('#notes')
 const scaleList = document.querySelector('#scale-notes')
 const scaleMode = document.querySelector('#scale-mode')
@@ -52,7 +62,9 @@ let chordTransition
 let chordSplit
 let outgoingChord
 let chordFrame = 0
-let pendingChord
+let currentChord = { name: chord.textContent, shorthand: '', idle: true }
+let visualChordTransition
+let visualChordTimer = 0
 
 function setText(element, text) {
   if (element.textContent === text) return false
@@ -81,16 +93,68 @@ function clearChordTransition() {
   chordSplit = undefined
   outgoingChord?.remove()
   outgoingChord = undefined
-  chordSymbol.style.removeProperty('transform')
-  chordSymbol.style.removeProperty('opacity')
+  gsap.set([chordSymbol, idleScene], { clearProps: 'opacity,transform' })
+}
+
+function clearVisualChordTransition() {
+  visualChordTransition?.kill()
+  visualChordTransition = undefined
+  visualChordPrevious.replaceChildren()
+  gsap.set([visualChordLine, visualChordPrevious], { clearProps: 'opacity,filter' })
+}
+
+function renderVisualChord(name, shorthand, animate) {
+  if (!animate) clearVisualChordTransition()
+  if (visualChordName.textContent === name && visualChordSymbol.textContent === shorthand) return
+
+  let incomingOpacity = 0
+  let incomingFilter = 'blur(2.5px)'
+  if (animate) {
+    const currentOpacity = visualChordName.textContent ? Number(gsap.getProperty(visualChordLine, 'opacity')) : 0
+    const previousOpacity = visualChordPrevious.childElementCount ? Number(gsap.getProperty(visualChordPrevious, 'opacity')) : 0
+    visualChordTransition?.kill()
+    if (currentOpacity > previousOpacity) {
+      const copy = [...visualChordLine.children].map(element => {
+        const clone = element.cloneNode(true)
+        clone.removeAttribute('id')
+        return clone
+      })
+      visualChordPrevious.replaceChildren(...copy)
+      gsap.set(visualChordPrevious, { opacity: currentOpacity, filter: visualChordLine.style.filter || 'blur(0px)' })
+    }
+    if (name && visualChordPrevious.textContent === name + shorthand) {
+      incomingOpacity = Number(gsap.getProperty(visualChordPrevious, 'opacity'))
+      incomingFilter = visualChordPrevious.style.filter || 'blur(0px)'
+      visualChordPrevious.replaceChildren()
+    }
+  }
+
+  setText(visualChordName, name)
+  setText(visualChordSymbol, shorthand)
+  visualChordSymbol.hidden = !shorthand
+  if (!animate) return
+  if (!name && !visualChordPrevious.childElementCount) {
+    clearVisualChordTransition()
+    return
+  }
+
+  visualChordTransition = gsap.timeline({ onComplete: clearVisualChordTransition, defaults: { ease: 'sine.inOut', duration: 0.36 } })
+  if (visualChordPrevious.childElementCount) visualChordTransition.to(visualChordPrevious, { opacity: 0, filter: 'blur(2.5px)' }, 0)
+  if (name) visualChordTransition.fromTo(visualChordLine, { opacity: incomingOpacity, filter: incomingFilter }, {
+    opacity: 1, filter: 'blur(0px)',
+  }, 0)
 }
 
 function renderChord(animate) {
   if (chordFrame) cancelAnimationFrame(chordFrame)
   chordFrame = 0
-  if (!pendingChord) return
-  const { name, shorthand, idle } = pendingChord
-  pendingChord = undefined
+  clearTimeout(visualChordTimer)
+  visualChordTimer = 0
+  const { name, shorthand, idle } = currentChord
+  if (visualMode) {
+    renderVisualChord(idle ? '' : name, idle ? '' : shorthand, animate && pauseVisual.getAttribute('aria-pressed') !== 'true')
+    return
+  }
   if (chord.textContent === name && chordSymbol.textContent === shorthand) return
 
   // Capture even an in-flight label so rapid notes continue from the visible pose.
@@ -112,22 +176,31 @@ function renderChord(animate) {
       previous.setAttribute('aria-hidden', 'true')
       chordLabel.before(previous)
       outgoingChord = previous
-      chordTransition.to(previous, { y: -12, scale: 0.97, opacity: 0, duration: 0.19, ease: 'power2.in' }, 0)
+      chordTransition.to(previous, {
+        y: -26, rotationX: 27, scale: 1.09, opacity: 0, duration: 0.24, ease: 'power2.in',
+      }, 0)
     }
-    if (idle) return
+    if (idle) {
+      chordTransition.fromTo(idleScene, { y: 19, scale: 0.78 }, {
+        y: 0, scale: 1, duration: 0.63, ease: 'elastic.out(1,0.65)',
+      }, 0)
+      return
+    }
     chordSplit = SplitText.create(chord, { type: 'chars', tag: 'span', aria: 'auto' })
     chordTransition.from(chordSplit.chars, {
-      yPercent: 25,
-      rotation: index => index % 2 ? 7 : -7,
-      scale: 0.9,
+      yPercent: 62,
+      xPercent: index => index % 2 ? 17 : -17,
+      rotation: index => index % 2 ? 18 : -18,
+      rotationX: -48,
+      scale: 0.75,
       opacity: 0,
-      duration: 0.34,
-      ease: 'back.out(1.6)',
-      stagger: { amount: 0.09, from: 'center' },
-    }, 0.055)
+      duration: 0.52,
+      ease: 'back.out(1.9)',
+      stagger: { amount: 0.14, from: 'center' },
+    }, 0.035)
     if (shorthand) {
       chordTransition.from(chordSymbol, {
-        y: 7, scale: 0.82, opacity: 0, duration: 0.29, ease: 'back.out(1.8)',
+        x: -14, rotation: -12, scale: 0.66, opacity: 0, duration: 0.48, ease: 'back.out(2.2)',
       }, 0.14)
     }
   } catch {
@@ -141,6 +214,10 @@ function settleMotion() {
   const targets = keyboard.querySelectorAll('.key > span')
   gsap.killTweensOf(targets)
   gsap.set(targets, { clearProps: 'opacity,transform' })
+  gsap.killTweensOf([...keys.values()], '--key-flash')
+  for (const key of keys.values()) key.style.removeProperty('--key-flash')
+  gsap.killTweensOf([noteList, scaleList])
+  gsap.set([noteList, scaleList], { clearProps: 'opacity,transform' })
   updatePageTint(false)
 }
 
@@ -163,10 +240,16 @@ function updatePageTint(animate) {
   })
 }
 
-reducedMotion.addEventListener('change', settleMotion)
+function finishMotion() {
+  stageMotion.settle()
+  pauseVisual.hidden = !visualMode || reducedMotion.matches
+  settleMotion()
+}
+
+reducedMotion.addEventListener('change', finishMotion)
 darkTheme.addEventListener('change', () => updatePageTint(false))
 forcedColors.addEventListener('change', () => updatePageTint(false))
-window.addEventListener('pagehide', settleMotion)
+window.addEventListener('pagehide', finishMotion)
 
 const notes = createNotes((active, started, stopped) => {
   soundingNotes = active
@@ -177,21 +260,30 @@ const notes = createNotes((active, started, stopped) => {
     pageTint = color
     if (!visualMode) updatePageTint(true)
   }
-  pendingChord = { name, shorthand, idle: !active.length }
-  if (visualMode) {
-    if (started.length || stopped.length) noteVisual.setNotes(active)
-  } else if (reducedMotion.matches) renderChord(false)
-  else if (!chordFrame) chordFrame = requestAnimationFrame(() => renderChord(true))
+  currentChord = { name, shorthand, idle: !active.length }
+  if (reducedMotion.matches || (visualMode && pauseVisual.getAttribute('aria-pressed') === 'true')) {
+    renderChord(false)
+  } else if (visualMode) {
+    // Keep notes from a rolled strike together before changing the label.
+    if (!visualChordTimer) visualChordTimer = setTimeout(() => renderChord(true), 68)
+  } else if (!chordFrame) chordFrame = requestAnimationFrame(() => renderChord(true))
   setText(alternateNames, alternatives.length ? 'Also matches ' + alternatives.join(' · ') : '')
   alternateNames.hidden = !alternatives.length
-  setText(noteList, active.map(note => noteName(note, true)).join(' · '))
+  const noteChanged = setText(noteList, active.map(note => noteName(note, true)).join(' · '))
   for (const note of stopped) setKeyPressed(note, false)
   for (const note of started) setKeyPressed(note, true)
   const guideChanged = updateScaleGuide()
+  if (!visualMode && !reducedMotion.matches) {
+    const text = [noteChanged && active.length && noteList, guideChanged && guidedNotes.length && scaleList].filter(Boolean)
+    if (text.length) gsap.fromTo(text, { opacity: 0.35, y: 8 }, {
+      opacity: 1, y: 0, duration: 0.35, stagger: 0.045, ease: 'power3.out',
+      overwrite: 'auto', clearProps: 'opacity,transform',
+    })
+  }
   if (started.length || (guideChanged && guidedNotes.length)) {
     revealNotes(guidedNotes.length ? [...active, ...guidedNotes] : active, started.at(-1) ?? active[0])
   }
-})
+}, (source, voice, immediate) => noteVisual?.setVoice(source, voice, immediate))
 
 function updateScaleGuide() {
   const root = soundingNotes.length === 1 ? soundingNotes[0] : undefined
@@ -224,9 +316,13 @@ function setKeyPressed(note, pressed) {
   key.classList.toggle('active', pressed)
   key.setAttribute('aria-pressed', String(pressed))
   if (pressed && !visualMode && !reducedMotion.matches) {
-    gsap.fromTo(key.firstElementChild, { y: 5 }, {
-      y: 0, duration: 0.18, ease: 'power2.out',
+    gsap.fromTo(key.firstElementChild, { y: 8, scale: 0.76, rotation: -8 }, {
+      y: 0, scale: 1, rotation: 0, duration: 0.37, ease: 'back.out(2.7)',
       overwrite: 'auto', clearProps: 'transform',
+    })
+    gsap.fromTo(key, { '--key-flash': 0.29 }, {
+      '--key-flash': 0, duration: 0.5, ease: 'power3.out', overwrite: 'auto',
+      onComplete: () => key.style.removeProperty('--key-flash'),
     })
   }
 }
@@ -317,31 +413,49 @@ for (let note = 0; note <= highestMidiNote; note++) {
 keyboard.style.setProperty('--white-count', whiteCount)
 viewport.scrollLeft = keys.get(middleC).offsetLeft
 
+function applyView(toVisual) {
+  visualMode = toVisual
+  if (toVisual) pianoScroll = viewport.scrollLeft
+  page.toggleAttribute('data-visual-mode', visualMode)
+  viewport.hidden = visualMode
+  readout.hidden = visualMode
+  visualChord.hidden = !visualMode
+  pianoHelp.hidden = visualMode
+  visualHelp.hidden = !visualMode
+  pauseVisual.hidden = !visualMode || reducedMotion.matches
+
+  if (visualMode) {
+    pointers.clear()
+    notes.clear('pointer:')
+    settleMotion()
+    noteVisual.show(notes.voices())
+  } else {
+    clearVisualChordTransition()
+    noteVisual.hide()
+    notes.clear('key:')
+    settleMotion()
+    viewport.scrollLeft = pianoScroll
+    if (soundingNotes.length) revealNotes([...soundingNotes, ...guidedNotes], soundingNotes.at(-1))
+  }
+}
+
 if (noteVisual) {
   visualToggle.addEventListener('click', () => {
-    visualMode = !visualMode
-    if (visualMode) pianoScroll = viewport.scrollLeft
-    visualToggle.setAttribute('aria-pressed', String(visualMode))
-    page.toggleAttribute('data-visual-mode', visualMode)
-    viewport.hidden = visualMode
-    readout.hidden = visualMode
-    pianoHelp.hidden = visualMode
-    visualHelp.hidden = !visualMode
-
-    if (visualMode) {
-      pointers.clear()
-      notes.clear('pointer:')
-      settleMotion()
-      noteVisual.show(soundingNotes)
-    } else {
-      noteVisual.hide()
-      notes.clear('key:')
-      settleMotion()
-      viewport.scrollLeft = pianoScroll
-      if (soundingNotes.length) revealNotes([...soundingNotes, ...guidedNotes], soundingNotes.at(-1))
-    }
+    const toVisual = visualToggle.getAttribute('aria-pressed') !== 'true'
+    visualToggle.setAttribute('aria-pressed', String(toVisual))
+    stageMotion.press(visualToggle)
+    if (toVisual === visualMode) stageMotion.cancelSwap()
+    else stageMotion.switchView(toVisual, () => applyView(toVisual))
+  })
+  pauseVisual.addEventListener('click', () => {
+    const paused = pauseVisual.getAttribute('aria-pressed') !== 'true'
+    pauseVisual.setAttribute('aria-pressed', String(paused))
+    noteVisual.pause(paused)
+    if (paused) renderChord(false)
   })
 } else visualToggle.hidden = true
+
+footer.querySelector('[popovertarget]').addEventListener('click', event => stageMotion.press(event.currentTarget))
 
 hold.addEventListener('click', () => {
   const enabled = hold.getAttribute('aria-pressed') !== 'true'
@@ -362,6 +476,7 @@ keyboard.addEventListener('focusout', event => {
 })
 settings.addEventListener('beforetoggle', event => {
   if (visualMode && event.newState === 'open') notes.clear('key:')
+  stageMotion.panel(event.newState === 'open')
 })
 window.addEventListener('keyup', event => {
   const source = 'key:' + event.code
@@ -381,6 +496,14 @@ document.addEventListener('visibilitychange', () => {
 
 let nextInput = 0
 
+function readMidiBeat(now) {
+  for (const { tracker } of midiInputs.values()) {
+    const beat = tracker.beat(now)
+    if (beat !== undefined) return beat
+  }
+  return 0
+}
+
 function setMidiStatus(state, text) {
   midiStatus.dataset.state = state
   setText(midiStatus, text)
@@ -396,9 +519,14 @@ function syncMidi(access) {
   }
   for (const [id, port] of available) {
     if (midiInputs.has(id)) continue
-    const tracker = trackMidi(notes, 'midi:' + nextInput++ + ':')
+    const portIndex = nextInput++
+    const tracker = trackMidi(notes, 'midi:' + portIndex + ':', {
+      port: portIndex,
+      onExpression: () => noteVisual?.invalidate(),
+      onSilence: prefix => noteVisual?.clearVoices(prefix),
+    })
     port.onmidimessage = event => {
-      if (!document.hidden) tracker.message(event.data)
+      if (!document.hidden) tracker.message(event.data, event.timeStamp)
     }
     midiInputs.set(id, { port, tracker })
   }
@@ -429,6 +557,8 @@ connect.addEventListener('click', async () => {
     connect.removeAttribute('aria-disabled')
   }
 })
+
+stageMotion.intro()
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const worker = new URL(import.meta.env.BASE_URL + 'sw.js', document.baseURI)
