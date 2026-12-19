@@ -2,7 +2,7 @@ import './style.css'
 import { gsap } from 'gsap'
 import { SplitText } from 'gsap/SplitText'
 import { identifyChord, noteName } from './chords.js'
-import { enableAudio, playNote, releaseNote } from './audio.js'
+import { enableAudio, playNote, releaseNote, setMuted } from './audio.js'
 import { createNotes } from './notes.js'
 import { trackMidi } from './midi.js'
 import { createNoteVisual } from './note-visual.js'
@@ -50,6 +50,7 @@ const scaleList = document.querySelector('#scale-notes')
 const scaleMode = document.querySelector('#scale-mode')
 const alternateNames = document.querySelector('#alternatives')
 const hold = document.querySelector('#hold')
+const mute = document.querySelector('#mute')
 const connect = document.querySelector('#connect')
 const midiStatus = document.querySelector('#midi-status')
 const shortcuts = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K']
@@ -363,6 +364,23 @@ function revealNotes(active, latest) {
 function wakeAudio() {
   enableAudio().catch(() => {})
 }
+
+const muteKey = 'whatchord.muted'
+try {
+  if (localStorage.getItem(muteKey) === 'true') {
+    mute.setAttribute('aria-pressed', 'true')
+    setMuted(true)
+  }
+} catch { /* Storage can be disabled. */ }
+
+mute.addEventListener('click', () => {
+  const muted = mute.getAttribute('aria-pressed') !== 'true'
+  mute.setAttribute('aria-pressed', String(muted))
+  setMuted(muted)
+  try {
+    localStorage.setItem(muteKey, String(muted))
+  } catch { /* Keep the selection for this session. */ }
+})
 
 function toggleNote(note) {
   const source = 'hold:' + note

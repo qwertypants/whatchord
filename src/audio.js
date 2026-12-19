@@ -1,14 +1,26 @@
 let context
 let output
+let masterGain
+let muted = false
 const voices = new Map()
 
 export async function enableAudio() {
   if (!context) {
     context = new AudioContext()
     output = context.createDynamicsCompressor()
-    output.connect(context.destination)
+    masterGain = context.createGain()
+    masterGain.gain.value = muted ? 0 : 1
+    output.connect(masterGain).connect(context.destination)
   }
   if (context.state !== 'running') await context.resume()
+}
+
+export function setMuted(value) {
+  muted = value
+  if (!masterGain) return
+  const time = context.currentTime
+  masterGain.gain.cancelAndHoldAtTime(time)
+  masterGain.gain.linearRampToValueAtTime(muted ? 0 : 1, time + 0.01)
 }
 
 export function playNote(note) {
