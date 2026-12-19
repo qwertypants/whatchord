@@ -6,6 +6,7 @@ import { enableAudio, playNote, releaseNote } from './audio.js'
 import { createNotes } from './notes.js'
 import { trackMidi } from './midi.js'
 import { createNoteVisual } from './note-visual.js'
+import { createOcean } from './ocean.js'
 import { createStageMotion } from './stage-motion.js'
 
 gsap.registerPlugin(SplitText)
@@ -22,7 +23,8 @@ const darkTheme = window.matchMedia('(prefers-color-scheme: dark)')
 const forcedColors = window.matchMedia('(forced-colors: active)')
 const page = document.documentElement
 const visualToggle = document.querySelector('#visual-mode')
-const canvas = document.querySelector('#note-visual')
+const canvas = document.querySelector('#visual-stage')
+const scene = document.querySelector('#visual-scene')
 const visualChord = document.querySelector('.visual-chord')
 const visualChordLine = visualChord.querySelector('.visual-chord-current')
 const visualChordPrevious = visualChord.querySelector('.visual-chord-previous')
@@ -33,7 +35,15 @@ const settings = document.querySelector('#settings')
 const pauseVisual = document.querySelector('#pause-visual')
 const pianoHelp = document.querySelector('#piano-help')
 const visualHelp = document.querySelector('#visual-help')
-const noteVisual = createNoteVisual(canvas, reducedMotion, readMidiBeat)
+const oceanHelp = document.querySelector('#ocean-help')
+const intensityKeys = new Set()
+const ribbons = createNoteVisual(document.querySelector('#note-visual'), reducedMotion, readMidiBeat)
+let noteVisual = ribbons
+let ocean
+const sceneKey = 'whatchord.visualScene'
+try {
+  if (localStorage.getItem(sceneKey) === 'ocean') scene.value = 'ocean'
+} catch { /* Storage can be disabled. */ }
 const stageMotion = createStageMotion({ page, readout, viewport, footer, canvas, settings, reducedMotion })
 const noteList = document.querySelector('#notes')
 const scaleList = document.querySelector('#scale-notes')
@@ -413,10 +423,34 @@ for (let note = 0; note <= highestMidiNote; note++) {
 keyboard.style.setProperty('--white-count', whiteCount)
 viewport.scrollLeft = keys.get(middleC).offsetLeft
 
+function showScene() {
+  if (scene.value === 'ocean') {
+    ocean ??= createOcean(document.querySelector('#ocean-water'), document.querySelector('#ocean-drops'), reducedMotion)
+    if (!ocean) {
+      scene.querySelector('[value="ocean"]').disabled = true
+      scene.value = 'ribbons'
+    }
+  }
+  noteVisual = scene.value === 'ocean' ? ocean : ribbons
+  oceanHelp.hidden = noteVisual !== ocean
+  noteVisual.pause(pauseVisual.getAttribute('aria-pressed') === 'true')
+  noteVisual.show(notes.voices())
+}
+
+scene.addEventListener('change', () => {
+  if (!visualMode) return
+  noteVisual.hide()
+  showScene()
+  try {
+    localStorage.setItem(sceneKey, scene.value)
+  } catch { /* Keep the selection for this session. */ }
+})
+
 function applyView(toVisual) {
   visualMode = toVisual
   if (toVisual) pianoScroll = viewport.scrollLeft
   page.toggleAttribute('data-visual-mode', visualMode)
+  canvas.hidden = !visualMode
   viewport.hidden = visualMode
   readout.hidden = visualMode
   visualChord.hidden = !visualMode
@@ -428,9 +462,10 @@ function applyView(toVisual) {
     pointers.clear()
     notes.clear('pointer:')
     settleMotion()
-    noteVisual.show(notes.voices())
+    showScene()
   } else {
     clearVisualChordTransition()
+    intensityKeys.clear()
     noteVisual.hide()
     notes.clear('key:')
     settleMotion()
@@ -464,26 +499,40 @@ hold.addEventListener('click', () => {
 })
 
 window.addEventListener('keydown', event => {
-  if (!keyCodes.has(event.code) || event.ctrlKey || event.altKey || event.metaKey) return
+  if (event.ctrlKey || event.altKey || event.metaKey) return
   if (visualMode ? settings.matches(':popover-open') : !event.composedPath().includes(keyboard)) return
+  const playingOcean = visualMode && scene.value === 'ocean'
+  if (playingOcean && (event.code === 'KeyZ' || event.code === 'KeyX')) {
+    intensityKeys.add(event.code)
+    return
+  }
+  if (!keyCodes.has(event.code)) return
   event.preventDefault()
   if (event.repeat) return
   wakeAudio()
-  notes.start('key:' + event.code, keyCodes.get(event.code))
+  const expression = playingOcean && intensityKeys.size === 1
+    ? { velocity: intensityKeys.has('KeyZ') ? 0.18 : 0.95 }
+    : undefined
+  notes.start('key:' + event.code, keyCodes.get(event.code), expression)
 })
 keyboard.addEventListener('focusout', event => {
   if (!keyboard.contains(event.relatedTarget)) notes.clear('key:')
 })
 settings.addEventListener('beforetoggle', event => {
-  if (visualMode && event.newState === 'open') notes.clear('key:')
+  if (visualMode && event.newState === 'open') {
+    intensityKeys.clear()
+    notes.clear('key:')
+  }
   stageMotion.panel(event.newState === 'open')
 })
 window.addEventListener('keyup', event => {
+  intensityKeys.delete(event.code)
   const source = 'key:' + event.code
   if (notes.has(source)) notes.stop(source)
 })
 
 function releaseTransientNotes() {
+  intensityKeys.clear()
   pointers.clear()
   notes.clear('pointer:')
   notes.clear('key:')

@@ -25,7 +25,11 @@
   </script>
 </head>
 <body>
-  <canvas id="note-visual" aria-hidden="true" hidden></canvas>
+  <div id="visual-stage" aria-hidden="true" hidden>
+    <canvas id="note-visual" hidden></canvas>
+    <canvas id="ocean-water" hidden></canvas>
+    <canvas id="ocean-drops" hidden></canvas>
+  </div>
   <div class="visual-chord" role="status" aria-atomic="true" hidden>
     <div class="visual-chord-line visual-chord-previous" aria-hidden="true"></div>
     <div class="visual-chord-line visual-chord-current">
@@ -74,6 +78,13 @@
           <button id="hold" type="button" aria-pressed="false" autofocus>Hold notes</button>
           <button id="connect" type="button">Connect MIDI</button>
           <span id="midi-status" role="status" data-state="off">MIDI off</span>
+          <label class="scale-control" id="scene-control">
+            Scene
+            <select id="visual-scene">
+              <option value="ribbons">Ribbons</option>
+              <option value="ocean">Ocean</option>
+            </select>
+          </label>
           <button id="pause-visual" type="button" aria-pressed="false" hidden>Pause visual motion</button>
           <div class="scale-settings">
             <label class="scale-control">
@@ -92,7 +103,7 @@
           </div>
         </div>
         <p id="piano-help">Scroll sideways for more octaves. Tab to a key and use Space or Enter to hold or release it. Letter shortcuts work while a piano key has focus.</p>
-        <p id="visual-help" hidden>Play a connected MIDI piano or use A W S E D F T G Y H U J K on your computer keyboard. Turn off Visual mode to show the piano.</p>
+        <p id="visual-help" hidden>Close Settings to play with A W S E D F T G Y H U J K or a connected MIDI piano. <span id="ocean-help" hidden>Hold Z for soft drops or X for strong ones. A velocity-sensitive MIDI keyboard controls each drop directly.</span> Turn off Visual mode to show the piano.</p>
         <p id="alternatives" tabindex="0" hidden></p>
       </div>
     </section>

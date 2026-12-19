@@ -575,7 +575,7 @@ export function createNoteVisual(canvas, reducedMotion, readBeat) {
     else schedule()
   })
 
-  function setVoice(id, sound, immediate = false) {
+  function setVoice(id, sound, immediate = false, restoring = false) {
     if (canvas.hidden) return
     const previous = voices.get(id)
     if (sound) {
@@ -587,7 +587,7 @@ export function createNoteVisual(canvas, reducedMotion, readBeat) {
       voice.sound = sound
       voice.opacity = voice.level * voice.visibility
       voices.set(id, voice)
-      if (!still()) {
+      if (!still() && !restoring) {
         gsap.to(voice, { keyframes: [
           { strike: 0.16 + 0.54 * shape.force, duration: 0.16, ease: 'sine.out' },
           { strike: 0, duration: 0.76 + shape.force * 0.25, ease: 'sine.inOut' },
@@ -631,7 +631,7 @@ export function createNoteVisual(canvas, reducedMotion, readBeat) {
     show(active) {
       canvas.hidden = false
       if (!still()) gsap.fromTo(field, { opening: 0 }, { opening: 1, duration: 1.15, ease: 'sine.out' })
-      for (const [id, sound] of active) setVoice(id, sound)
+      for (const [id, sound] of active) setVoice(id, sound, false, true)
       resize()
       observer.observe(canvas)
       schedule()

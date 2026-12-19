@@ -12,7 +12,12 @@ WhatChord is a browser-based piano chord identifier. Play a chord to see its nam
 
 ## Visual mode and motion
 
-Use the wave button to switch between the piano and the full-window mesh. Notes send waves through the mesh, stronger attacks throw more sparks, and chords draw arcs between their pitches. In Visual mode, **Settings** → **Pause visual motion** freezes the drift and trails while keeping the colors responsive to what you play.
+Use the wave button to enter Visual mode. Open **Settings → Scene** to choose a visualization. WhatChord starts with Ribbons and remembers your choice on this device when local storage is available.
+
+- **Ribbons** sends waves through a mesh. Stronger attacks throw more sparks, and chords draw arcs between their pitches.
+- **Ocean** turns every strike into a drop. MIDI velocity shapes each one, from a small, low rebound to a tall jet with a stretched bead and spray. On a computer keyboard, hold **Z** for soft drops or **X** for strong ones. Playing without either key gives a medium drop. Chords shift the colors and currents across the water. Hold the sustain pedal to keep older notes glowing beneath the new ones. A simpler 2D scene is available automatically if WebGL 2 is unavailable.
+
+Close Settings and play a MIDI controller or the computer keys **A W S E D F T G Y H U J K**. Try holding **A, D and G** for C major. **Settings → Pause visual motion** freezes the drift and trails while keeping the colors responsive. The wave button returns to the piano.
 
 GSAP coordinates the entrances and exits for both views, the settings panel, and note feedback. The app follows the system reduced-motion preference.
 

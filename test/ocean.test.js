@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createOceanState, createWater } from '../src/ocean-state.js'
+import { createNotes } from '../src/notes.js'
+import { trackMidi } from '../src/midi.js'
+
+function performanceScene(seed = 71) {
+  const ocean = createOceanState(() => {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  })
+  const notes = createNotes(() => {}, ocean.setVoice)
+  const midi = trackMidi(notes, 'midi:', { onSilence: ocean.clearVoices })
+  function frames(count) {
+    for (let i = 0; i < count; i++) {
+      ocean.advance(1 / 60)
+      for (const drop of ocean.drops) drop.fresh = false
+    }
+  }
+  return { ocean, notes, play: midi.message, frames }
+}
+
+test('a chord keeps each strike intensity through pressure changes and pedal retriggers', () => {
+  const { play, ocean, frames } = performanceScene()
+  play([176, 64, 127])
+  play([144, 60, 22])
+  play([144, 64, 66])
+  play([144, 67, 120])
+  play([160, 60, 127])
+  play([128, 60, 80])
+  play([144, 60, 127])
+  frames(3)
+  const [soft, middle, hard, repeated] = ocean.drops
+  assert.deepEqual(ocean.drops.map(d => d.force), [22, 66, 120, 127].map(v => v / 127))
+  assert.ok(soft.size < middle.size && middle.size < hard.size)
+  assert.ok(repeated.size > soft.size)
+})
+
+test('short taps and pedal retriggers each create an impact even within one frame', () => {
+  const { play, ocean, frames } = performanceScene()
+  play([144, 60, 10])
+  play([144, 60, 0])
+  play([176, 64, 127])
+  play([144, 60, 70])
+  play([128, 60, 10])
+  play([144, 60, 120])
+  assert.equal(ocean.voices.size, 1)
+  assert.equal(ocean.drops.filter(d => d.fresh).length, 3)
+  assert.ok(ocean.drops[0].force < ocean.drops[2].force)
+  assert.equal(new Set(ocean.drops.map(d => d.x)).size, 3)
+  frames(1)
+  assert.ok(ocean.drops.every(d => d.age === 0))
+  frames(35)
+  assert.equal(ocean.swell, 0)
+  assert.equal(ocean.drops.length, 3)
+})
+
+test('rolling C major and changing to A minor keeps sustained notes beneath fresh strikes', () => {
+  const { play, ocean, frames } = performanceScene()
+  play([176, 64, 127])
+  for (const note of [60, 64, 67]) {
+    play([144, note, 95])
+    frames(23)
+  }
+  assert.ok(ocean.swell > 0.6)
+  for (const note of [60, 64, 67]) play([128, note, 0])
+  frames(45)
+  assert.ok(ocean.drops.every(d => d.depth > 0.9))
+  const hue = ocean.hue
+  for (const note of [57, 60, 64]) play([144, note, 95])
+  frames(20)
+  assert.ok(Math.abs(ocean.hue - hue) > 5)
+  assert.equal(ocean.drops.length, 6)
+  assert.ok(ocean.drops.slice(-3).every(d => d.depth === 0 && d.strength > ocean.drops[2].strength))
+  play([176, 64, 0])
+  assert.equal(ocean.voices.size, 3)
+  assert.equal(ocean.drops.length, 6)
+  for (const note of [57, 60, 64]) play([128, note, 0])
+  frames(480)
+  assert.equal(ocean.drops.length, 0)
+  assert.ok(ocean.swell < 0.01 && ocean.light < 0.01)
+})
+
+test('octave doubles stay local while a recognized two-note chord can swell', () => {
+  const { ocean, frames, notes } = performanceScene()
+  notes.start('a', 60)
+  notes.start('b', 72)
+  frames(20)
+  assert.equal(ocean.swell, 0)
+  notes.start('c', 67)
+  frames(20)
+  assert.ok(ocean.swell > 0.5)
+})
+
+test('restoration, still mode and expression changes never replay a strike', () => {
+  const { ocean, frames, play, notes } = performanceScene()
+  play([144, 60, 90])
+  play([160, 60, 65])
+  play([224, 20, 72])
+  assert.equal(ocean.drops.length, 1)
+  const restored = createOceanState()
+  for (const [id, voice] of notes.voices()) restored.setVoice(id, voice, false, true)
+  assert.equal(restored.drops[0].fresh, false)
+  ocean.advance(0, true)
+  assert.equal(ocean.time, 0)
+  assert.equal(ocean.drops[0].fresh, false)
+  assert.ok(ocean.light > 0)
+  frames(1)
+  assert.ok(ocean.drops[0].age > 2)
+  play([128, 60, 0])
+  ocean.advance(0, true)
+  assert.equal(ocean.drops.length, 0)
+  assert.equal(ocean.light, 0)
+})
+
+test('sources are independent and a disconnect clears only its own effects', () => {
+  const { ocean, frames, play, notes } = performanceScene()
+  play([144, 60, 100])
+  play([145, 60, 90])
+  notes.start('key:A', 60)
+  frames(3)
+  assert.equal(ocean.voices.size, 3)
+  play([176, 120, 0])
+  assert.equal(ocean.voices.size, 2)
+  ocean.clearVoices('midi:')
+  assert.deepEqual(ocean.drops.map(d => d.id), ['key:A'])
+})
+
+test('fresh performances vary while a fixed seed reproduces the same phrase', () => {
+  function phrase(seed) {
+    const { ocean, play, frames } = performanceScene(seed)
+    for (const note of [60, 64, 67]) play([144, note, 95])
+    frames(5)
+    return ocean.drops.map(({ x, y, hue }) => [x, y, hue])
+  }
+  assert.deepEqual(phrase(50), phrase(50))
+  assert.notDeepEqual(phrase(50), phrase(70))
+})
+
+test('released trails remain bounded under rapid repeated attacks', () => {
+  const { ocean, play, frames } = performanceScene()
+  for (let i = 0; i < 500; i++) {
+    play([144, 69, 100])
+    frames(1)
+  }
+  assert.equal(ocean.voices.size, 1)
+  assert.ok(ocean.drops.length <= 48)
+})
+
+test('the wave travels away from impact and loses energy at the edges', () => {
+  const water = createWater(0.5)
+  water.disturb({ x: 0.5, y: 0.5, size: 1, force: 1 })
+  const sample = Math.floor(water.height / 2) * water.width + Math.floor(water.width / 2) + 15
+  assert.equal(water.field[sample], 0)
+  for (let i = 0; i < 27; i++) water.step()
+  assert.ok(Math.abs(water.field[sample]) > 0.01)
+  for (let i = 0; i < 760; i++) water.step()
+  assert.ok(water.field.every(h => Math.abs(h) < 0.001))
+  assert.equal(water.pack().length, water.width * water.height)
+})
