@@ -317,38 +317,9 @@ button:focus-visible {
 .black.active { background: var(--black-key-active); }
 .keyboard-footer {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
+  justify-content: flex-end;
   margin-top: 0.85rem;
 }
-.keyboard-footer > button { margin-inline-start: auto; }
-.key-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.875rem;
-  font-weight: 550;
-}
-.key-legend li {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.key-legend li::before {
-  content: "";
-  width: 0.8rem;
-  height: 0.8rem;
-  border: 1px solid var(--control-border);
-  border-radius: 0.2rem;
-  background: var(--swatch);
-}
-.key-legend .playing { --swatch: var(--white-key-active); }
-.key-legend .scale { --swatch: var(--white-key-guide); }
-.key-legend .triad { --swatch: var(--white-key-triad); }
 #settings {
   inset: auto clamp(1rem, 3vw, 3rem) clamp(4.75rem, 9svh, 6rem) auto;
   margin: 0;
@@ -379,6 +350,33 @@ button:focus-visible {
   font-size: 0.875rem;
   color: var(--muted);
 }
+.scale-settings { display: grid; justify-items: start; gap: 0.5rem; }
+.key-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.key-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.key-legend li::before {
+  content: "";
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.2rem;
+  background: var(--swatch);
+}
+.key-legend .playing { --swatch: var(--white-key-active); }
+.key-legend .scale { --swatch: var(--white-key-guide); }
+.key-legend .triad { --swatch: var(--white-key-triad); }
 .controls select { font: inherit; cursor: pointer; }
 .controls select:focus-visible {
   outline: 2px solid var(--accent);
