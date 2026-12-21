@@ -2,10 +2,11 @@ import { createOceanState, createWater } from './ocean-state.js'
 import { createSurface } from './ocean-gl.js'
 import { paintOcean } from './ocean-paint.js'
 
-export function createOcean(canvas, overlay, reducedMotion) {
+export function createOcean(canvas, overlay, reducedMotion, initialTheme) {
   const ctx = overlay.getContext('2d')
   if (!ctx) return null
   let state, water, surface
+  let theme = initialTheme
   let frame = 0
   let last = 0
   let elapsed = 0
@@ -120,6 +121,7 @@ export function createOcean(canvas, overlay, reducedMotion) {
   return {
     show(active) {
       state = createOceanState()
+      state.setTheme(theme)
       for (const [id, sound] of active) state.setVoice(id, sound, false, true)
       overlay.hidden = false
       initSurface()
@@ -142,6 +144,11 @@ export function createOcean(canvas, overlay, reducedMotion) {
     },
     clearVoices(prefix) {
       state?.clearVoices(prefix)
+      schedule()
+    },
+    setTheme(nextTheme) {
+      theme = nextTheme
+      state?.setTheme(theme)
       schedule()
     },
     invalidate: schedule,

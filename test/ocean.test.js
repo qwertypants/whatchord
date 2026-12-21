@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createOceanState, createWater } from '../src/ocean-state.js'
+import { oceanThemes } from '../src/ocean-themes.js'
 import { createNotes } from '../src/notes.js'
 import { trackMidi } from '../src/midi.js'
 
@@ -150,6 +151,32 @@ test('the chromatic columns and their colors persist across performances', () =>
   assert.notDeepEqual(notes.map(d => d.seed), replay.map(d => d.seed))
   assert.equal(new Set(notes.map(d => d.hue)).size, 12)
   assert.ok(notes.slice(1).every((drop, i) => drop.x > notes[i].x && drop.y === notes[i].y))
+})
+
+test('switching Ocean themes recolors held notes and fading ripples in place', () => {
+  const { ocean, play, frames } = performanceScene()
+  play([144, 60, 95])
+  frames(5)
+  play([128, 60, 0])
+  play([144, 72, 80])
+  frames(3)
+  const [released, held] = ocean.drops
+  const positions = ocean.drops.map(({ x, y, age, seed }) => [x, y, age, seed])
+  const original = ocean.drops.map(appearance)
+
+  ocean.setTheme(oceanThemes.kelp)
+  assert.equal(ocean.drops[0], released)
+  assert.equal(ocean.drops[1], held)
+  assert.deepEqual(ocean.drops.map(({ x, y, age, seed }) => [x, y, age, seed]), positions)
+  assert.equal(released.hue, held.hue)
+  assert.notEqual(held.hue, original[1].hue)
+  assert.notDeepEqual(held.color, original[1].color)
+  assert.equal(held.lightness, original[1].lightness)
+  play([144, 60, 70])
+  assert.deepEqual(appearance(ocean.drops[2]), appearance(released))
+
+  ocean.setTheme(oceanThemes.original)
+  assert.deepEqual(ocean.drops.slice(0, 2).map(appearance), original)
 })
 
 test('released trails remain bounded under rapid repeated attacks', () => {

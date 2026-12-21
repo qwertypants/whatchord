@@ -7,6 +7,7 @@ import { createNotes } from './notes.js'
 import { trackMidi } from './midi.js'
 import { createNoteVisual } from './note-visual.js'
 import { createOcean } from './ocean.js'
+import { oceanThemes } from './ocean-themes.js'
 import { createStageMotion } from './stage-motion.js'
 
 gsap.registerPlugin(SplitText)
@@ -25,6 +26,11 @@ const page = document.documentElement
 const visualToggle = document.querySelector('#visual-mode')
 const canvas = document.querySelector('#visual-stage')
 const scene = document.querySelector('#visual-scene')
+const oceanThemeControl = document.querySelector('#ocean-theme-control')
+const oceanTheme = document.querySelector('#ocean-theme')
+for (const [id, theme] of Object.entries(oceanThemes)) {
+  oceanTheme.add(new Option(theme.name, id))
+}
 const visualChord = document.querySelector('.visual-chord')
 const visualChordLine = visualChord.querySelector('.visual-chord-current')
 const visualChordPrevious = visualChord.querySelector('.visual-chord-previous')
@@ -41,8 +47,11 @@ const ribbons = createNoteVisual(document.querySelector('#note-visual'), reduced
 let noteVisual = ribbons
 let ocean
 const sceneKey = 'whatchord.visualScene'
+const oceanThemeKey = 'whatchord.oceanTheme'
 try {
   if (localStorage.getItem(sceneKey) === 'ocean') scene.value = 'ocean'
+  const theme = localStorage.getItem(oceanThemeKey)
+  if (Object.hasOwn(oceanThemes, theme)) oceanTheme.value = theme
 } catch { /* Storage can be disabled. */ }
 const stageMotion = createStageMotion({ page, readout, viewport, footer, canvas, settings, reducedMotion })
 const noteList = document.querySelector('#notes')
@@ -443,7 +452,10 @@ viewport.scrollLeft = keys.get(middleC).offsetLeft
 
 function showScene() {
   if (scene.value === 'ocean') {
-    ocean ??= createOcean(document.querySelector('#ocean-water'), document.querySelector('#ocean-drops'), reducedMotion)
+    ocean ??= createOcean(
+      document.querySelector('#ocean-water'), document.querySelector('#ocean-drops'),
+      reducedMotion, oceanThemes[oceanTheme.value],
+    )
     if (!ocean) {
       scene.querySelector('[value="ocean"]').disabled = true
       scene.value = 'ribbons'
@@ -451,6 +463,7 @@ function showScene() {
   }
   noteVisual = scene.value === 'ocean' ? ocean : ribbons
   oceanHelp.hidden = noteVisual !== ocean
+  oceanThemeControl.hidden = noteVisual !== ocean
   noteVisual.pause(pauseVisual.getAttribute('aria-pressed') === 'true')
   noteVisual.show(notes.voices())
 }
@@ -461,6 +474,13 @@ scene.addEventListener('change', () => {
   showScene()
   try {
     localStorage.setItem(sceneKey, scene.value)
+  } catch { /* Keep the selection for this session. */ }
+})
+
+oceanTheme.addEventListener('change', () => {
+  ocean?.setTheme(oceanThemes[oceanTheme.value])
+  try {
+    localStorage.setItem(oceanThemeKey, oceanTheme.value)
   } catch { /* Keep the selection for this session. */ }
 })
 
@@ -482,6 +502,7 @@ function applyView(toVisual) {
     settleMotion()
     showScene()
   } else {
+    oceanThemeControl.hidden = true
     clearVisualChordTransition()
     intensityKeys.clear()
     noteVisual.hide()

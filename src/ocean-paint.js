@@ -1,4 +1,5 @@
 import { beadRadius, jetProfile, profileLength, splashPhase, splashSize } from './ocean-jet.js'
+import { currentHue } from './ocean-themes.js'
 
 const turn = Math.PI * 2
 const ink = (hue, light, alpha) => `hsla(${hue},100%,${light}%,${alpha})`
@@ -15,14 +16,14 @@ function glow(ctx, x, y, radius, hue, intensity, lightness = 50) {
 }
 
 function currents(ctx, width, height, state) {
-  ctx.fillStyle = '#020b24'
+  const { time, hue, swell, flow, theme } = state
+  ctx.fillStyle = theme.background
   ctx.fillRect(0, 0, width, height)
-  const { time, hue, swell, flow } = state
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   for (let layer = 0; layer < 7; layer++) {
     const phase = layer * 2.4 + time * 0.16
-    const tint = hue + layer * 39
+    const tint = currentHue(theme, hue + layer * 39)
     glow(ctx, width * (0.5 + 0.46 * Math.sin(phase)), height * (0.5 + 0.28 * Math.cos(phase * 1.4)),
       Math.max(width, height) * 0.49, tint, 0.11 + swell * 0.15)
     for (let strand = 0; strand < 14; strand++) {
@@ -217,7 +218,7 @@ export function paintOcean(ctx, width, height, state, fallback, detail) {
     const x = (0.5 + Math.sin(a * 2.1) * 0.49 + 0.016 * Math.sin(state.time * 0.24 + a)) * width
     const y = (0.54 + 0.38 * Math.sin(a * 1.7 + 0.08 * Math.cos(a + state.time * 0.45))) * height
     const alpha = (0.16 + 0.39 * state.light) * (0.5 + 0.5 * Math.cos(a + state.time))
-    ctx.fillStyle = ink(state.hue + i * 47, 80, alpha)
+    ctx.fillStyle = ink(currentHue(state.theme, state.hue + i * 47), 80, alpha)
     ctx.beginPath()
     ctx.arc(x, y, 0.42 + 1.4 * Math.sin(a) ** 6, 0, turn)
     ctx.fill()

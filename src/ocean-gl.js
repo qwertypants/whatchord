@@ -46,7 +46,7 @@ export function createSurface(canvas) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 128, 128, 0, gl.RG, gl.UNSIGNED_BYTE, noise)
   texture(0, 'waves', gl.CLAMP_TO_EDGE)
   const names = ['aspect', 'time', 'hue', 'swell', 'light', 'flow', 'pools', 'poolColors',
-    'part', 'profile', 'placement', 'shape', 'bead', 'tint']
+    'part', 'profile', 'placement', 'shape', 'bead', 'tint', 'waterColors', 'currentHueRange']
   const uniforms = Object.fromEntries(names.map(name => [name, gl.getUniformLocation(program, name)]))
   const pools = new Float32Array(30)
   const poolColors = new Float32Array(pools.length)
@@ -78,7 +78,7 @@ export function createSurface(canvas) {
     }
     gl.disable(gl.BLEND)
   }
-  let grid
+  let grid, theme
   function draw(state, water) {
     gl.viewport(0, 0, canvas.width, canvas.height)
     if (grid !== water) {
@@ -93,6 +93,11 @@ export function createSurface(canvas) {
     gl.uniform1f(uniforms.swell, state.swell)
     gl.uniform1f(uniforms.light, state.light)
     gl.uniform1f(uniforms.flow, state.flow)
+    if (theme !== state.theme) {
+      theme = state.theme
+      gl.uniform3fv(uniforms.waterColors, theme.water)
+      gl.uniform2f(uniforms.currentHueRange, theme.ambient[0] / 360, theme.ambient[1] / 360)
+    }
     pools.fill(0)
     for (let i = state.drops.length - 1, k = 0; i >= 0 && k < pools.length; i--, k += 3) {
       const drop = state.drops[i]

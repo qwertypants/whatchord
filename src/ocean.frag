@@ -10,10 +10,17 @@ uniform sampler2D waves;
 uniform sampler2D grain;
 uniform float aspect, time, hue, swell, light, flow;
 uniform vec3 pools[10], poolColors[10];
+uniform vec3 waterColors[4];
+uniform vec2 currentHueRange;
 
 vec3 pigment(float h) {
   vec3 c = 0.5 + 0.5 * cos(6.28318 * (h + vec3(0., -0.33333, 0.33333)));
   return 0.035 + c * c;
+}
+
+vec3 currentPigment(float h) {
+  if (currentHueRange.y > 0.) h = currentHueRange.x + currentHueRange.y * sin(6.28318 * h);
+  return pigment(h);
 }
 
 // Smooth, tileable currents from independent bands of moving noise.
@@ -46,8 +53,8 @@ vec3 ocean(vec2 uv) {
   deep.x += flow * 0.18 * sin(deep.y * 5. + t);
   float ribbon = deep.y + 0.17*sin(deep.x*4. + t) + 0.23 * cos(deep.x*2.3 - 1.4*t);
   float band = exp(-4.0 * ribbon*ribbon);
-  vec3 tide = pigment(hue + 0.29*deep.x + 0.52*ribbon + big.y*0.3);
-  vec3 sea = mix(vec3(0.008,0.046,0.185), vec3(0.012,0.55,0.61), smoothstep(-0.5,0.65,big.x + curl.y*0.5 + ribbon*0.42));
+  vec3 tide = currentPigment(hue + 0.29*deep.x + 0.52*ribbon + big.y*0.3);
+  vec3 sea = mix(waterColors[0], waterColors[1], smoothstep(-0.5,0.65,big.x + curl.y*0.5 + ribbon*0.42));
   vec3 dye = mix(sea, tide, 0.18 + 0.64*swell);
   vec3 under = vec3(0.);
   for (int i=0; i<10; ++i) {
@@ -62,7 +69,7 @@ vec3 ocean(vec2 uv) {
   z += sin(z.yx*1.6 + t*2.0) * 0.55;
   float lens = abs(sin(z.x + t) + sin(z.y - t) + cos((z.x+z.y)*0.8+t));
   float caustic = 0.045/(0.055 + lens*lens*5.);
-  vec3 base = vec3(0.003,0.011,0.047) + (0.13+0.26*band+0.52*swell) * dye;
+  vec3 base = waterColors[2] + (0.13+0.26*band+0.52*swell) * dye;
   base += under * 0.66 + caustic * (0.19+0.44*light) * (dye + under);
   base *= 0.71 + 0.4 * sin(ribbon*14. + t + 1.6*curl.x) + caustic*0.32;
   // Reflect streaks of sky and pinpoint highlights in the disturbed surface.
@@ -70,7 +77,7 @@ vec3 ocean(vec2 uv) {
   float line = sky.y + 0.14*sin(sky.x*4.1+t) - 0.08;
   float sheen = 0.002 / (0.002 + line*line);
   float sparkle = pow(sheen, 7.) * smoothstep(0.12,0.52,small.x+fine.y*0.5);
-  vec3 rim = mix(vec3(0.12,0.64,0.97), pigment(hue + 0.48 + sky.x*0.33), 0.38 + 0.55*swell);
+  vec3 rim = mix(waterColors[3], currentPigment(hue + 0.48 + sky.x*0.33), 0.38 + 0.55*swell);
   base += (0.16 + 0.46*light) * sheen * (rim + 0.22) + sparkle * 1.8;
   base += crest * (0.18 + 0.9*smoothstep(-0.1,0.14,n.y)) * (rim + 1.45*under + 0.10);
   base += pow(max(0., 1.-abs(line)*3.), 20.) * crest * 2.5;

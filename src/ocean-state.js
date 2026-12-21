@@ -1,13 +1,17 @@
 import { identifyChord } from './chords.js'
+import { oceanThemes } from './ocean-themes.js'
 
 const mix = (a, b, t) => a + (b - a) * t
 const approach = (a, b, rate, dt) => mix(a, b, 1 - Math.exp(-rate * dt))
 const noteHues = [210, 30, 270, 60, 150, 330, 180, 0, 240, 90, 300, 120]
 
-function noteAppearance(note) {
+function noteAppearance(note, theme) {
   const pitch = note % 12
   const octave = Math.floor(note / 12)
-  const hue = noteHues[pitch]
+  const octaveOffset = octave - 5
+  // Give C2 through C6 extra space within the full MIDI range.
+  const middleOffset = Math.max(-2, Math.min(2, octaveOffset))
+  const hue = (noteHues[pitch] + theme.noteRotation) % 360
   const lightness = mix(39, 67, octave / 10)
   // Convert the saturated HSL color to RGB for WebGL. Canvas uses HSL directly.
   const light = lightness / 100
@@ -18,7 +22,7 @@ function noteAppearance(note) {
   })
   return {
     x: mix(0.13, 0.87, pitch / 11),
-    y: mix(0.76, 0.27, octave / 10),
+    y: 0.515 - 0.07 * octaveOffset - 0.04 * middleOffset,
     hue, lightness, color,
   }
 }
@@ -28,7 +32,7 @@ export function createOceanState(random = Math.random) {
   const voices = new Map()
   const drops = []
   const state = {
-    voices, drops, time: 0, hue: random() * 360, swell: 0, light: 0, flow: 0,
+    voices, drops, theme: oceanThemes.original, time: 0, hue: random() * 360, swell: 0, light: 0, flow: 0,
   }
   let targetHue = state.hue
   let targetFlow = 0
@@ -51,9 +55,10 @@ export function createOceanState(random = Math.random) {
     if (sound) {
       // Keep the attack independent of later aftertouch and pedal changes.
       const force = sound.expression?.velocity ?? 0.52
+      const note = sound.note
       const drop = {
-        ...noteAppearance(sound.note), id, sound, force, age: restore ? 2 : 0, fresh: !restore,
-        size: (1.14 - sound.note / 440) * (0.74 + force * 0.42),
+        ...noteAppearance(note, state.theme), id, note, sound, force, age: restore ? 2 : 0, fresh: !restore,
+        size: (1.14 - note / 440) * (0.74 + force * 0.42),
         seed: random() * 1000, strength: 1, depth: 0,
       }
       voices.set(id, drop)
@@ -70,6 +75,12 @@ export function createOceanState(random = Math.random) {
       targetFlow = random() * 2 - 1
       surge = 1
     }
+  }
+
+  function setTheme(theme = oceanThemes.original) {
+    if (theme === state.theme) return
+    state.theme = theme
+    for (const drop of drops) Object.assign(drop, noteAppearance(drop.note, theme))
   }
 
   function clearVoices(prefix) {
@@ -112,7 +123,7 @@ export function createOceanState(random = Math.random) {
     attack = false
   }
 
-  return Object.assign(state, { setVoice, clearVoices, advance })
+  return Object.assign(state, { setVoice, clearVoices, setTheme, advance })
 }
 
 // Damped wave equation. The grid measures distance along the water plane,
