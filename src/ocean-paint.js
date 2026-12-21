@@ -2,12 +2,14 @@ import { beadRadius, jetProfile, profileLength, splashPhase, splashSize } from '
 
 const turn = Math.PI * 2
 const ink = (hue, light, alpha) => `hsla(${hue},100%,${light}%,${alpha})`
+const shade = (light, base) => light + (base - 50) * (1 - Math.abs(light - 50) / 50)
+const noteInk = (drop, light, alpha) => ink(drop.hue, shade(light, drop.lightness), alpha)
 
-function glow(ctx, x, y, radius, hue, intensity) {
+function glow(ctx, x, y, radius, hue, intensity, lightness = 50) {
   const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
-  gradient.addColorStop(0, ink(hue, 75, intensity))
-  gradient.addColorStop(0.3, ink(hue, 52, intensity * 0.45))
-  gradient.addColorStop(1, ink(hue + 32, 38, 0))
+  gradient.addColorStop(0, ink(hue, shade(75, lightness), intensity))
+  gradient.addColorStop(0.3, ink(hue, shade(52, lightness), intensity * 0.45))
+  gradient.addColorStop(1, ink(hue, shade(38, lightness), 0))
   ctx.fillStyle = gradient
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
 }
@@ -39,9 +41,9 @@ function currents(ctx, width, height, state) {
   ctx.restore()
 }
 
-function bead(ctx, x, y, r, hue, taper = 0) {
+function bead(ctx, x, y, r, drop, taper = 0) {
   if (r < 2.2) {
-    ctx.fillStyle = ink(hue, 90, 0.95)
+    ctx.fillStyle = noteInk(drop, 90, 0.95)
     ctx.beginPath()
     ctx.arc(x, y, r, 0, turn)
     ctx.fill()
@@ -49,10 +51,10 @@ function bead(ctx, x, y, r, hue, taper = 0) {
   }
   const glass = ctx.createRadialGradient(x - r * 0.24, y - r * 0.36, 0, x, y, r)
   glass.addColorStop(0, '#fff')
-  glass.addColorStop(0.16, ink(hue, 86, 1))
-  glass.addColorStop(0.49, ink(hue + 28, 19, 0.89))
-  glass.addColorStop(0.84, ink(hue, 56, 0.94))
-  glass.addColorStop(1, ink(hue, 87, 1))
+  glass.addColorStop(0.16, noteInk(drop, 86, 1))
+  glass.addColorStop(0.49, noteInk(drop, 19, 0.89))
+  glass.addColorStop(0.84, noteInk(drop, 56, 0.94))
+  glass.addColorStop(1, noteInk(drop, 87, 1))
   ctx.fillStyle = glass
   ctx.beginPath()
   if (taper) {
@@ -72,7 +74,7 @@ function bead(ctx, x, y, r, hue, taper = 0) {
 const profile = new Float32Array(profileLength)
 
 function paintJet(ctx, drop, scale, progress) {
-  const { force, hue } = drop
+  const { force } = drop
   const jet = jetProfile(progress, force, profile)
   const unit = beadRadius(force, scale)
   if (jet.lift > 0) {
@@ -84,12 +86,12 @@ function paintJet(ctx, drop, scale, progress) {
       const r = profile[j * 4]
       const light = 0.46 + 0.46 * Math.cos(profile[j * 4 + 3] * 8 + progress * 3)
       const gloss = ctx.createLinearGradient(-r, 0, r, 0)
-      gloss.addColorStop(0, ink(hue, 16, 0.66))
-      gloss.addColorStop(0.09, ink(hue, 96, 0.9))
-      gloss.addColorStop(0.32, ink(hue, 47 + 44 * light, 0.83))
-      gloss.addColorStop(0.62, ink(hue + 18, 9 + 24 * light, 0.86))
-      gloss.addColorStop(0.84, ink(hue, 76, 0.64))
-      gloss.addColorStop(1, ink(hue, 18, 0.75))
+      gloss.addColorStop(0, noteInk(drop, 16, 0.66))
+      gloss.addColorStop(0.09, noteInk(drop, 96, 0.9))
+      gloss.addColorStop(0.32, noteInk(drop, 47 + 44 * light, 0.83))
+      gloss.addColorStop(0.62, noteInk(drop, 9 + 24 * light, 0.86))
+      gloss.addColorStop(0.84, noteInk(drop, 76, 0.64))
+      gloss.addColorStop(1, noteInk(drop, 18, 0.75))
       ctx.globalAlpha = Math.min(1, jet.lift * 3) * Math.min(1, ((46 - j) / 15) ** 2)
       ctx.beginPath()
       for (let k = 0; k < j; k++) ctx.lineTo(profile[k * 4], -0.764 * profile[k * 4 + 1])
@@ -105,13 +107,13 @@ function paintJet(ctx, drop, scale, progress) {
     ctx.translate(0, -0.764 * unit * jet.center)
     const width = 1 / Math.sqrt(jet.stretch)
     ctx.scale(width, Math.hypot(0.645 * width, 0.764 * jet.stretch))
-    bead(ctx, 0, 0, unit * jet.bead * Math.min(1, (1 - jet.flight) * 14), hue, jet.taper)
+    bead(ctx, 0, 0, unit * jet.bead * Math.min(1, (1 - jet.flight) * 14), drop, jet.taper)
     ctx.restore()
   }
 }
 
 function splash(ctx, drop, scale, detail, fallback) {
-  const { hue, force, seed } = drop
+  const { force, seed } = drop
   const progress = splashPhase(drop)
   if (progress >= 1) return
   const radius = scale * (0.016 + 0.104 * progress)
@@ -122,7 +124,7 @@ function splash(ctx, drop, scale, detail, fallback) {
     const r = beadRadius(force, scale) * (0.52 + 2.3 * wave)
     ctx.beginPath()
     ctx.ellipse(0, 0, r, r * 0.645, 0, 0, turn)
-    ctx.strokeStyle = ink(hue, 90, Math.sin(wave * Math.PI))
+    ctx.strokeStyle = noteInk(drop, 90, Math.sin(wave * Math.PI))
     ctx.lineWidth = 1.5
     ctx.stroke()
   }
@@ -133,10 +135,10 @@ function splash(ctx, drop, scale, detail, fallback) {
     const lip = Math.sin(progress / 0.3 * Math.PI) * scale * (0.008 + 0.033 * force)
     const peaks = 6 + Math.round(9 * force)
     const edge = ctx.createLinearGradient(-radius, 0, radius, 0)
-    edge.addColorStop(0, ink(hue, 97, 0.8))
-    edge.addColorStop(0.38, ink(hue + 25, 60, 0.15))
-    edge.addColorStop(0.75, ink(hue, 84, 0.7))
-    edge.addColorStop(1, ink(hue, 95, 0.45))
+    edge.addColorStop(0, noteInk(drop, 97, 0.8))
+    edge.addColorStop(0.38, noteInk(drop, 60, 0.15))
+    edge.addColorStop(0.75, noteInk(drop, 84, 0.7))
+    edge.addColorStop(1, noteInk(drop, 95, 0.45))
     ctx.beginPath()
     for (let i = 0; i <= 108; i++) {
       const a = i / 108 * turn
@@ -145,7 +147,7 @@ function splash(ctx, drop, scale, detail, fallback) {
       const rim = radius + lip * tip * 0.36
       ctx.lineTo(rim * Math.cos(a), rim * Math.sin(a) * 0.54 - lip * (0.34 + tip))
     }
-    ctx.fillStyle = ink(hue, 63, 0.2)
+    ctx.fillStyle = noteInk(drop, 63, 0.2)
     ctx.fill()
     ctx.strokeStyle = edge
     ctx.lineWidth = 1.4
@@ -160,26 +162,26 @@ function splash(ctx, drop, scale, detail, fallback) {
     if (flight >= 1) continue
     const distance = (0.055 + 0.14 * Math.sin(a * 3) ** 2) * scale * flight
     const y = distance * 0.52 * Math.sin(a) - scale * (0.4 + 0.72 * force) * (0.16 + 0.34 * Math.sin(a * 7) ** 2) * flight * (1 - flight)
-    bead(ctx, Math.cos(a) * distance, y, 0.65 + scale * 0.0045 * Math.cos(a) ** 2, hue + 20 * Math.sin(a))
+    bead(ctx, Math.cos(a) * distance, y, 0.65 + scale * 0.0045 * Math.cos(a) ** 2, drop)
   }
 }
 
 function ripple(ctx, drop, scale, fallback, detail) {
-  const { age, strength, seed, hue, depth } = drop
+  const { age, strength, seed, hue, lightness, depth } = drop
   const size = scale * drop.size
   const fade = Math.exp(-age * 1.56)
   const bend = drop.sound?.expression?.channel?.bend ?? 0
   ctx.save()
   ctx.scale(1, 0.645)
   glow(ctx, (bend * 0.06 + 0.08 * depth * Math.cos(seed + age * 0.62)) * size, depth * size * 0.04,
-    size * (0.18 + depth * 0.2), hue, Math.min(1, strength * (fallback ? 0.57 : 0.24) + 0.5 * fade))
+    size * (0.18 + depth * 0.2), hue, Math.min(1, strength * (fallback ? 0.57 : 0.24) + 0.5 * fade), lightness)
   if (age < 1.55) {
     const radius = size * (0.026 + age * 0.32)
     const gradient = ctx.createLinearGradient(-radius, 0, radius, 0)
     for (let k = 0; k <= 6; k++) {
       // Fade the middle of the glint while the jet and bead cross it.
       const visible = k === 3 && !fallback ? Math.min(1, Math.max(0, (splashPhase(drop) - 0.75) * 5)) : 1
-      gradient.addColorStop(k / 6, ink(hue + (k - 3) * 15, k % 2 ? 89 : 55, k % 2 ? visible : 0.35))
+      gradient.addColorStop(k / 6, noteInk(drop, k % 2 ? 89 : 55, k % 2 ? visible : 0.35))
     }
     ctx.strokeStyle = gradient
     for (let i = 0; i < 3; i++) {

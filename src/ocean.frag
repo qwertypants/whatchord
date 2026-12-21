@@ -4,12 +4,12 @@ in vec2 uv;
 in vec3 normal;
 in float opacity;
 uniform highp int part;
-uniform float tint;
+uniform vec3 tint;
 out vec4 color;
 uniform sampler2D waves;
 uniform sampler2D grain;
 uniform float aspect, time, hue, swell, light, flow;
-uniform vec4 pools[10];
+uniform vec3 pools[10], poolColors[10];
 
 vec3 pigment(float h) {
   vec3 c = 0.5 + 0.5 * cos(6.28318 * (h + vec3(0., -0.33333, 0.33333)));
@@ -51,10 +51,10 @@ vec3 ocean(vec2 uv) {
   vec3 dye = mix(sea, tide, 0.18 + 0.64*swell);
   vec3 under = vec3(0.);
   for (int i=0; i<10; ++i) {
-    vec4 a = pools[i];
-    if (a.w <= 0.) break;
+    vec3 a = pools[i];
+    if (a.z <= 0.) break;
     vec2 v = (uv-a.xy)*vec2(aspect,1.55) + n*0.102 + big*0.05;
-    under += pigment(a.z + 0.07*curl.y) * a.w / (1.+max(32.,25./aspect)*dot(v,v));
+    under += poolColors[i] * a.z / (1.+max(32.,25./aspect)*dot(v,v));
   }
   under /= max(1., dot(under,vec3(0.58)));
   // Focus the transmitted light in thin, moving seams below the surface.
@@ -92,18 +92,17 @@ void main() {
   vec3 bent = refract(-eye,N,1./1.333);
   vec2 offset = vec2(bent.x, 0.645*bent.y - 0.764*bent.z);
   vec3 water = ocean(uv + 0.16 * offset / vec2(aspect,1.));
-  vec3 dye = pigment(tint);
   float fresnel = 0.02 + 0.98*pow(1.-min(facing,1.),5.);
   // Curved reflections of the bright sky, dark horizon and water below.
   float horizon = ray.z + 0.16 * ray.x;
   float strip = 1. - smoothstep(0.015,0.085,abs(horizon-0.31));
   float key = pow(max(0.,dot(ray,normalize(vec3(-0.61,0.58,0.56)))),24.);
   float edge = pow(max(0.,dot(ray,normalize(vec3(0.87,-0.44,0.18)))),42.);
-  vec3 sky = mix(dye*0.22, vec3(0.62,0.81,0.96),smoothstep(0.13,0.80,horizon));
+  vec3 sky = mix(tint*0.22, vec3(0.62,0.81,0.96),smoothstep(0.13,0.80,horizon));
   float lens = smoothstep(-0.91,-0.54,horizon) * (1.-smoothstep(-0.39,-0.14,horizon));
   vec3 glass = mix(water * (0.23 + 0.58*smoothstep(-0.25,0.16,horizon) + 0.76*lens), sky, 0.11 + 0.85*fresnel);
   float side = pow(max(0.,dot(ray,normalize(vec3(-0.78,0.24,-0.57)))),19.);
-  glass += (0.11 + 0.16*ray.x + 0.12*lens)*dye;
+  glass += (0.11 + 0.16*ray.x + 0.12*lens)*tint;
   glass += (0.41*strip + 1.3*key + edge + 0.83*side)*vec3(0.91,0.98,1.);
   color = vec4(glass,opacity);
 }

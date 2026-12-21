@@ -2,6 +2,26 @@ import { identifyChord } from './chords.js'
 
 const mix = (a, b, t) => a + (b - a) * t
 const approach = (a, b, rate, dt) => mix(a, b, 1 - Math.exp(-rate * dt))
+const noteHues = [210, 30, 270, 60, 150, 330, 180, 0, 240, 90, 300, 120]
+
+function noteAppearance(note) {
+  const pitch = note % 12
+  const octave = Math.floor(note / 12)
+  const hue = noteHues[pitch]
+  const lightness = mix(39, 67, octave / 10)
+  // Convert the saturated HSL color to RGB for WebGL. Canvas uses HSL directly.
+  const light = lightness / 100
+  const chroma = Math.min(light, 1 - light)
+  const color = [0, 8, 4].map(offset => {
+    const channel = (offset + hue / 30) % 12
+    return light - chroma * Math.max(-1, Math.min(channel - 3, 9 - channel, 1))
+  })
+  return {
+    x: mix(0.13, 0.87, pitch / 11),
+    y: mix(0.76, 0.27, octave / 10),
+    hue, lightness, color,
+  }
+}
 
 // Each strike lives independently of the source that is currently sounding.
 export function createOceanState(random = Math.random) {
@@ -14,30 +34,8 @@ export function createOceanState(random = Math.random) {
   let targetFlow = 0
   let lastChange = -Infinity
   let surge = 0
-  let sequence = 0
   let chord = false
   let attack = false
-
-  function position(force) {
-    let best
-    let distance = -1
-    // Scatter a chord across the pool, leaving space for the label and footer.
-    for (let i = 0; i < 10; i++) {
-      const x = 0.13 + random() * 0.74
-      const y = 0.76 - (0.5 - 0.065 * force ** 3) * (1 - random())
-      let nearest = 1
-      for (let j = drops.length - 1; j >= 0 && j >= drops.length - 9; j--) {
-        const other = drops[j]
-        nearest = Math.min(nearest, (x - other.x) ** 2 + (y - other.y) ** 2)
-      }
-      if (nearest > distance) {
-        best = { x, y }
-        distance = nearest
-      }
-      if (distance > 0.065) break
-    }
-    return best
-  }
 
   function setVoice(id, sound, immediate = false, restore = false) {
     const old = voices.get(id)
@@ -54,8 +52,7 @@ export function createOceanState(random = Math.random) {
       // Keep the attack independent of later aftertouch and pedal changes.
       const force = sound.expression?.velocity ?? 0.52
       const drop = {
-        ...position(force), id, sound, force, age: restore ? 2 : 0, fresh: !restore,
-        hue: targetHue + (++sequence * 137.508) % 360 + random() * 36,
+        ...noteAppearance(sound.note), id, sound, force, age: restore ? 2 : 0, fresh: !restore,
         size: (1.14 - sound.note / 440) * (0.74 + force * 0.42),
         seed: random() * 1000, strength: 1, depth: 0,
       }

@@ -45,10 +45,11 @@ export function createSurface(canvas) {
   const noise = Uint8Array.from({ length: 128 * 128 * 2 }, () => Math.random() * 256)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 128, 128, 0, gl.RG, gl.UNSIGNED_BYTE, noise)
   texture(0, 'waves', gl.CLAMP_TO_EDGE)
-  const names = ['aspect', 'time', 'hue', 'swell', 'light', 'flow', 'pools',
+  const names = ['aspect', 'time', 'hue', 'swell', 'light', 'flow', 'pools', 'poolColors',
     'part', 'profile', 'placement', 'shape', 'bead', 'tint']
   const uniforms = Object.fromEntries(names.map(name => [name, gl.getUniformLocation(program, name)]))
-  const pools = new Float32Array(40)
+  const pools = new Float32Array(30)
+  const poolColors = new Float32Array(pools.length)
   const profile = new Float32Array(profileLength)
   function drawJets(drops) {
     const width = canvas.clientWidth
@@ -63,7 +64,7 @@ export function createSurface(canvas) {
       const radius = beadRadius(drop.force, size * drop.size)
       gl.uniform4f(uniforms.placement, drop.x, drop.y, radius / width, radius / height)
       gl.uniform4f(uniforms.shape, drop.seed, progress, jet.lift, jet.skirt)
-      gl.uniform1f(uniforms.tint, (drop.hue % 360) / 360)
+      gl.uniform3fv(uniforms.tint, drop.color)
       if (jet.lift > 0) {
         gl.uniform4fv(uniforms.profile, profile)
         gl.uniform1i(uniforms.part, 1)
@@ -93,14 +94,15 @@ export function createSurface(canvas) {
     gl.uniform1f(uniforms.light, state.light)
     gl.uniform1f(uniforms.flow, state.flow)
     pools.fill(0)
-    for (let i = state.drops.length - 1, k = 0; i >= 0 && k < pools.length; i--) {
+    for (let i = state.drops.length - 1, k = 0; i >= 0 && k < pools.length; i--, k += 3) {
       const drop = state.drops[i]
-      pools[k++] = drop.x
-      pools[k++] = drop.y
-      pools[k++] = (drop.hue % 360) / 360
-      pools[k++] = drop.strength
+      pools[k] = drop.x
+      pools[k + 1] = drop.y
+      pools[k + 2] = drop.strength
+      poolColors.set(drop.color, k)
     }
-    gl.uniform4fv(uniforms.pools, pools)
+    gl.uniform3fv(uniforms.pools, pools)
+    gl.uniform3fv(uniforms.poolColors, poolColors)
     gl.uniform1i(uniforms.part, 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     if (state.drops.length) drawJets(state.drops)

@@ -4,6 +4,10 @@ import { createOceanState, createWater } from '../src/ocean-state.js'
 import { createNotes } from '../src/notes.js'
 import { trackMidi } from '../src/midi.js'
 
+function appearance({ x, y, hue, lightness, color }) {
+  return { x, y, hue, lightness, color }
+}
+
 function performanceScene(seed = 71) {
   const ocean = createOceanState(() => {
     seed = (seed * 16807) % 2147483647
@@ -47,7 +51,7 @@ test('short taps and pedal retriggers each create an impact even within one fram
   assert.equal(ocean.voices.size, 1)
   assert.equal(ocean.drops.filter(d => d.fresh).length, 3)
   assert.ok(ocean.drops[0].force < ocean.drops[2].force)
-  assert.equal(new Set(ocean.drops.map(d => d.x)).size, 3)
+  assert.deepEqual(ocean.drops.map(appearance), Array(3).fill(appearance(ocean.drops[0])))
   frames(1)
   assert.ok(ocean.drops.every(d => d.age === 0))
   frames(35)
@@ -86,6 +90,12 @@ test('octave doubles stay local while a recognized two-note chord can swell', ()
   notes.start('a', 60)
   notes.start('b', 72)
   frames(20)
+  const [lower, higher] = ocean.drops
+  assert.equal(lower.x, higher.x)
+  assert.equal(lower.hue, higher.hue)
+  assert.ok(higher.y < lower.y)
+  assert.ok(higher.lightness > lower.lightness)
+  assert.notDeepEqual(lower.color, higher.color)
   assert.equal(ocean.swell, 0)
   notes.start('c', 67)
   frames(20)
@@ -101,6 +111,7 @@ test('restoration, still mode and expression changes never replay a strike', () 
   const restored = createOceanState()
   for (const [id, voice] of notes.voices()) restored.setVoice(id, voice, false, true)
   assert.equal(restored.drops[0].fresh, false)
+  assert.deepEqual(appearance(restored.drops[0]), appearance(ocean.drops[0]))
   ocean.advance(0, true)
   assert.equal(ocean.time, 0)
   assert.equal(ocean.drops[0].fresh, false)
@@ -126,15 +137,19 @@ test('sources are independent and a disconnect clears only its own effects', () 
   assert.deepEqual(ocean.drops.map(d => d.id), ['key:A'])
 })
 
-test('fresh performances vary while a fixed seed reproduces the same phrase', () => {
-  function phrase(seed) {
+test('the chromatic columns and their colors persist across performances', () => {
+  function phrase(seed, velocity) {
     const { ocean, play, frames } = performanceScene(seed)
-    for (const note of [60, 64, 67]) play([144, note, 95])
+    for (let note = 60; note < 72; note++) play([144, note, velocity])
     frames(5)
-    return ocean.drops.map(({ x, y, hue }) => [x, y, hue])
+    return ocean.drops
   }
-  assert.deepEqual(phrase(50), phrase(50))
-  assert.notDeepEqual(phrase(50), phrase(70))
+  const notes = phrase(50, 95)
+  const replay = phrase(70, 60)
+  assert.deepEqual(notes.map(appearance), replay.map(appearance))
+  assert.notDeepEqual(notes.map(d => d.seed), replay.map(d => d.seed))
+  assert.equal(new Set(notes.map(d => d.hue)).size, 12)
+  assert.ok(notes.slice(1).every((drop, i) => drop.x > notes[i].x && drop.y === notes[i].y))
 })
 
 test('released trails remain bounded under rapid repeated attacks', () => {
