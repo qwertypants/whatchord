@@ -6,6 +6,7 @@ import { enableAudio, playNote, releaseNote, setMuted } from './audio.js'
 import { createNotes } from './notes.js'
 import { trackMidi } from './midi.js'
 import { createNoteVisual } from './note-visual.js'
+import { createAfterimage } from './afterimage.js'
 import { createOcean } from './ocean.js'
 import { oceanThemes } from './ocean-themes.js'
 import { createStageMotion } from './stage-motion.js'
@@ -41,15 +42,18 @@ const settings = document.querySelector('#settings')
 const pauseVisual = document.querySelector('#pause-visual')
 const pianoHelp = document.querySelector('#piano-help')
 const visualHelp = document.querySelector('#visual-help')
+const afterimageHelp = document.querySelector('#afterimage-help')
 const oceanHelp = document.querySelector('#ocean-help')
 const intensityKeys = new Set()
 const ribbons = createNoteVisual(document.querySelector('#note-visual'), reducedMotion, readMidiBeat)
 let noteVisual = ribbons
 let ocean
+let afterimage
 const sceneKey = 'whatchord.visualScene'
 const oceanThemeKey = 'whatchord.oceanTheme'
 try {
-  if (localStorage.getItem(sceneKey) === 'ocean') scene.value = 'ocean'
+  const savedScene = localStorage.getItem(sceneKey)
+  if (Array.from(scene.options).some(option => option.value === savedScene)) scene.value = savedScene
   const theme = localStorage.getItem(oceanThemeKey)
   if (Object.hasOwn(oceanThemes, theme)) oceanTheme.value = theme
 } catch { /* Storage can be disabled. */ }
@@ -451,17 +455,23 @@ keyboard.style.setProperty('--white-count', whiteCount)
 viewport.scrollLeft = keys.get(middleC).offsetLeft
 
 function showScene() {
+  noteVisual = ribbons
   if (scene.value === 'ocean') {
     ocean ??= createOcean(
       document.querySelector('#ocean-water'), document.querySelector('#ocean-drops'),
       reducedMotion, oceanThemes[oceanTheme.value],
     )
-    if (!ocean) {
-      scene.querySelector('[value="ocean"]').disabled = true
-      scene.value = 'ribbons'
-    }
+    noteVisual = ocean
+  } else if (scene.value === 'afterimage') {
+    afterimage ??= createAfterimage(document.querySelector('#afterimage'), reducedMotion)
+    noteVisual = afterimage
   }
-  noteVisual = scene.value === 'ocean' ? ocean : ribbons
+  if (!noteVisual) {
+    scene.selectedOptions[0].disabled = true
+    scene.value = 'ribbons'
+    noteVisual = ribbons
+  }
+  afterimageHelp.hidden = scene.value !== 'afterimage'
   oceanHelp.hidden = noteVisual !== ocean
   oceanThemeControl.hidden = noteVisual !== ocean
   noteVisual.pause(pauseVisual.getAttribute('aria-pressed') === 'true')

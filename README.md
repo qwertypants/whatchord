@@ -16,6 +16,7 @@ Use the wave button to enter Visual mode. Open **Settings → Scene** to choose 
 
 - **Ribbons** sends waves through a mesh. Stronger attacks throw more sparks, and chords draw arcs between their pitches.
 - **Ocean** turns every strike into a drop. MIDI velocity shapes each one, from a small, low rebound to a tall jet with a stretched bead and spray. On a computer keyboard, hold **Z** for soft drops or **X** for strong ones. Playing without either key gives a medium drop. Chords shift the colors and currents across the water. Hold the sustain pedal to keep older notes glowing beneath the new ones. A simpler 2D scene is available automatically if WebGL 2 is unavailable.
+- **Afterimage** carries a slow current through a sheet of light, even in silence. Teal, violet, and coral move with the current. Each note raises a fold in its own color and leaves a fading trace of that color on release. Low notes make broad folds on the left and high notes make finer folds on the right. Hold **D** and **G**, then play **K** and move down to **J**. The E and G folds hold their shape while the released C leaves an amber trace beside B.
 
 Close Settings and play a MIDI controller or the computer keys **A W S E D F T G Y H U J K**. Try holding **A, D and G** for C major. **Settings → Pause visual motion** freezes the drift and trails while keeping the colors responsive. The wave button returns to the piano.
 
