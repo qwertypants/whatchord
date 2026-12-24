@@ -1,0 +1,103 @@
+namespace corona;
+
+priv const TAU: f64 = 6.283185307179586
+
+// Commands start with point count, hue, lightness, opacity and width.
+// Zero points denotes a radial light source with the given radius.
+priv fn light(mut b: [f64], i: u64, x: f64, y: f64, r: f64, hue: f64, alpha: f64) -> u64 {
+    b[i] = 0.0
+    b[i+1] = hue
+    b[i+2] = 55.0
+    b[i+3] = alpha
+    b[i+4] = r
+    b[i+5] = x
+    b[i+6] = y
+    i+7
+}
+
+// The bridge supplies elapsed time and a quality budget. The eight slots
+// after the voice array retain the camera and palette between frames.
+@export("render")
+pub fn render(mut b: [f64], n: u32, t: f64, aspect: f64, event_age: f64, signal: f64, quality: f64, dt: f64, pedal: f64) -> u32 {
+    let impulse = 1.0/(1.0+event_age*8.0)
+    let drive = 0.05*impulse
+    let bass: f64 = 0.0
+    let strike: f64 = 0.0
+    let classes: [f64; 12] = [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+    for v in 0..n {
+        let k = v.to_u64()*8
+        b[k+2] = t-b[k+2]
+        let release = if b[k+3] < 0.0 { 0.0 } else { (t-b[k+3])/1.6 }
+        b[k+3] = if release > 1.0 { 1.0 } else { release }
+        let fade = 1.0-b[k+3]
+        let pc = b[k].to_u64()%12
+        if fade > classes[pc] { classes[pc] = fade }
+        let force = fade*(0.12+0.52*b[k+1]+0.22*b[k+5])
+        drive = drive+force
+        strike = strike+force*b[k+1]/(1.0+b[k+2]*6.0)
+        if b[k] < 60.0 { bass = bass+force*(60.0-b[k])/14.0 }
+    }
+    let major: f64 = 0.0
+    let minor: f64 = 0.0
+    let clash: f64 = 0.0
+    for j: u64 in 0..12 {
+        let fifth = classes[j]*classes[(j+7)%12]
+        major = major+fifth*classes[(j+4)%12]
+        minor = minor+fifth*classes[(j+3)%12]
+        clash = clash+classes[j]*(classes[(j+1)%12]+0.5*classes[(j+6)%12])
+    }
+    let tension = clash/(1.0+clash)
+    let hit = strike/(1.0+strike)
+    let low = bass/(1.0+bass)
+    let target = drive/(1.0+drive)
+    // Eclipse, Aurora, Supernova and Event Horizon share a continuous hue wheel.
+    let color: f64 = 232.0
+    let rim: f64 = 274.0
+    if clash > 0.2 || drive > 3.0 {
+        color = 338.0
+        rim = 382.0
+    } else if major > minor {
+        color = 396.0
+        rim = 414.0
+    } else if minor > 0.0 {
+        color = 254.0
+        rim = 311.0
+    } else if drive > 0.08 {
+        color = 167.0
+        rim = 202.0
+    }
+    let blend = if dt <= 0.0 { 1.0 } else { dt/(dt+0.22) }
+    b[4096] = b[4096]+blend*(target-b[4096])
+    b[4097] = b[4097]+blend*(low-b[4097])
+    b[4098] = b[4098]+blend*(color-b[4098])
+    b[4099] = b[4099]+blend*(rim-b[4099])
+    if dt <= 0.0 {
+        b[4096] = target
+        b[4097] = low
+        b[4098] = color
+        b[4099] = rim
+    }
+    let power = b[4096]
+    let hue = b[4098]+impulse*6.0*signal.sin()
+    let accent = b[4099]
+    b[4100] = 1.08-0.25*power+0.024*(t*0.33).sin()+0.023*hit*(t*33.0).sin()
+    b[4101] = 0.043*(t*0.15).sin()+0.011*hit*(t*27.0).cos()
+    b[4102] = 0.065*major/(1.0+major)-0.075*minor/(1.0+minor)
+    b[4103] = if dt <= 0.0 { 0.0 } else { 255.0/(1.0+dt*(9.0-7.0*pedal)) }
+    let scale = if aspect < 1.0 { aspect } else { 1.0 }
+    let i: u64 = 4104
+    i = light(mut b,i,0.0,0.0,0.76*scale,hue,0.14+0.16*power)
+    for s in 0..205 {
+        let f = s.to_f64()
+        let z = 0.5+0.5*(f*31.1).sin()
+        let x = aspect*(0.52*(f*193.7).sin()+0.037*z*(t*0.24+f).sin())
+        let y = 0.52*(f*91.7).cos()+0.032*z*(t*0.35+f).sin()
+        let r = if s%19 == 0 { 0.009+z*0.012 } else { 0.001+0.0027*z }
+        i = light(mut b,i,x,y,r,hue+44.0*z,0.23+0.16*(t+f).sin())
+    }
+    let gravity = b[4097]
+    i = disk(mut b,i,t,aspect,power,gravity,tension,hue,accent,quality)
+    jets(mut b,i,n,t,aspect,power,tension,hue,accent,quality).to_u32()
+}
+
+pub fn root() -> u8 { 0 }

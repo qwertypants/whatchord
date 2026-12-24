@@ -1,0 +1,118 @@
+namespace corona;
+
+// The spine unwinds as the plasma leaves the rim. The narrow braid around
+// it opens up mid-flight and converges again at the head of the jet.
+priv fn jet_angle(p: f64, bearing: f64, curl: f64, phase: f64, strand: f64, spread: f64) -> f64 {
+    bearing + curl*p*(1.8-p) + (p*3.141593).sin()*
+        (strand*spread + (p*10.0-phase+strand*2.4).sin()*spread*0.38)
+}
+
+priv fn jet_path(mut b: [f64], i: u64, points: u32, hue: f64, lum: f64, alpha: f64, width: f64) -> u64 {
+    b[i] = points.to_f64()
+    b[i+1] = hue
+    b[i+2] = lum
+    b[i+3] = alpha
+    b[i+4] = width
+    i+5
+}
+
+pub fn jets(mut b: [f64], start: u64, n: u32, t: f64, aspect: f64, power: f64, tension: f64, hue: f64, accent: f64, quality: f64) -> u64 {
+    let i = start
+    let scale = if aspect < 1.0 { aspect } else { 1.0 }
+    let rim = 0.119*scale
+    let crowd = 1.0/(1.0+n.to_f64()*0.032)
+    let strands: u32 = if n > 96 { 1 } else if n > 32 || quality < 0.35 { 2 } else if n > 12 { 3 } else { 5 }
+    let steps: u32 = if n > 96 { 13 } else if quality < 0.55 { 25 } else { 41 }
+    let particles: u32 = if n > 96 { 2 } else if n > 32 || quality < 0.55 { 5 } else { 12 }
+    for v in 0..n {
+        let k = v.to_u64()*8
+        let fade = 1.0-b[k+3]
+        if fade <= 0.0 { continue }
+        let note = b[k]
+        let velocity = b[k+1]
+        let age = b[k+2]
+        let bend = b[k+4]
+        let pressure = b[k+5]
+        let modulation = b[k+6]
+        let channel = b[k+7]
+        let pc = (note.to_u32()%12).to_f64()
+        let attack = 1.0/(1.0+age*5.0)
+        let energy = (0.44+velocity*0.46+pressure*0.10)*fade*fade
+        let intensity = energy*crowd
+        let treble = note/127.0
+        let hand = if note.to_u32()%2 == 0 { 1.0 } else { -1.0 }
+        let bearing = pc*0.523599-1.89+channel*0.031+note*0.002
+        let curl = hand*(0.38+(1.0-treble)*0.8+tension*0.24)+bend*0.78
+        let phase = t*(1.3+modulation)+note*0.75
+        let spread = 0.06+(1.0-treble)*0.12+pressure*0.10+modulation*0.055
+        let head = 0.50+0.50*(1.0-attack)
+        let reach = scale*(0.14+0.14*velocity+0.06*treble+0.06*pressure+0.03*power)
+        let tint = hue + pc*11.0 - 54.0 + modulation*12.0
+        let tip = rim+head*reach
+        let tip_angle = jet_angle(head,bearing,curl,phase,0.0,spread)
+        let x = tip*tip_angle.cos()
+        let y = tip*tip_angle.sin()
+
+        for line in 0..strands {
+            // Put the bright central filament first at every detail level.
+            let strand = if line == 0 { 0.0 } else if line%2 == 1 { (line+1).to_f64()/4.0 } else { -line.to_f64()/4.0 }
+            let alpha = if line == 0 { intensity*0.88 } else { intensity*0.40 }
+            let width = if line == 0 { 0.0015+velocity*0.0013 } else { 0.00085 }
+            i = jet_path(mut b,i,steps,tint+strand*22.0,67.0+strand*9.0,alpha,width*scale)
+            for j in 0..steps {
+                let p = head*j.to_f64()/(steps-1).to_f64()
+                let a = jet_angle(p,bearing,curl,phase,strand,spread)
+                let r = rim+reach*p
+                b[i] = r*a.cos()
+                b[i+1] = r*a.sin()
+                i = i+2
+            }
+        }
+
+        // Individual sparks move through the same field as the filaments.
+        for j in 0..particles {
+            let f = j.to_f64()
+            let cycle = f*0.618034+age*(0.44+velocity*0.27)+note*0.117
+            let p = head*(cycle-cycle.floor())
+            let lane = (f*13.43+note).sin()
+            let a = jet_angle(p,bearing,curl,phase,lane,spread)
+            let r = rim+p*reach
+            let spark = 0.0045+0.004*(0.5+0.5*lane)+pressure*0.002
+            i = light(mut b,i,r*a.cos(),r*a.sin(),scale*spark,tint+lane*25.0,intensity*(0.45+0.4*p))
+        }
+        i = light(mut b,i,x,y,scale*(0.018+velocity*0.021+pressure*0.013),tint,intensity*0.74)
+        i = light(mut b,i,x,y,scale*0.005,tint+16.0,intensity)
+        if note >= 72.0 {
+            // Facets resolve into a narrow crystal aligned with the flight path.
+            let dx = tip_angle.cos()
+            let dy = tip_angle.sin()
+            let length = scale*(0.009+0.014*velocity+0.006*pressure)
+            let width = length*0.34
+            i = jet_path(mut b,i,5,accent+pc*4.0,78.0,intensity*0.93,scale*0.0011)
+            b[i] = x+dx*length
+            b[i+1] = y+dy*length
+            b[i+2] = x-dy*width
+            b[i+3] = y+dx*width
+            b[i+4] = x-dx*length
+            b[i+5] = y-dy*length
+            b[i+6] = x+dy*width
+            b[i+7] = y-dx*width
+            b[i+8] = b[i]
+            b[i+9] = b[i+1]
+            i = i+10
+        }
+        if age < 1.15 {
+            let life = age/1.15
+            let wave = rim+scale*(0.018+(0.12+velocity*0.32)*life)
+            let arc = 0.32+0.86*velocity+0.50*life
+            i = jet_path(mut b,i,23,accent+pc*5.0,69.0,intensity*(0.24+velocity*0.58)*(1.0-life)*(1.0-life),scale*(0.0008+velocity*0.0016))
+            for j in 0..23 {
+                let a = bearing+arc*(j.to_f64()/11.0-1.0)
+                b[i] = wave*a.cos()
+                b[i+1] = wave*a.sin()
+                i = i+2
+            }
+        }
+    }
+    i
+}

@@ -1,0 +1,63 @@
+namespace corona;
+
+// Scatter a reproducible cloud around 600 independent orbital streamlines.
+// Project directly to an RGBA surface to avoid a Canvas call per particle.
+@overflow(wrap)
+@export("dust")
+pub fn dust(mut pixels: [u32], w: u32, h: u32, t: f64, power: f64, bass: f64, hue: f64, quality: f64, trail: u32) -> u32 {
+    for i in 0..pixels.len {
+        let c = pixels[i]
+        let rb = (((c & 0xff00ff)*trail) >> 8) & 0xff00ff
+        let g = (((c & 0xff00)*trail) >> 8) & 0xff00
+        pixels[i] = 0xff000000 | rb | g
+    }
+    let scale = if w < h { w.to_f64() } else { h.to_f64() }
+    let density = if scale < 720.0 { scale*scale/518400.0 } else { 1.0 }
+    let angle = hue*0.01745329252
+    let red = (5.0+11.0*(1.0+angle.cos())).to_u32()
+    let green = (6.0+10.0*(1.0+(angle-2.094).cos())).to_u32()
+    let blue = (6.0+12.0*(1.0+(angle+2.094).cos())).to_u32()
+    let groups = (120.0+480.0*quality).to_u32()
+    for j in 0..groups {
+        let f = j.to_f64()
+        let r = 0.13+0.54*(0.5+0.5*(f*27.39).sin())
+        let a = f*2.39996+t*(0.13/(r+0.12))+power*0.4
+        let ca = a.cos()
+        let sa = a.sin()
+        let lift = (f*3.31+t*0.36).sin()*(0.045+0.13*power)
+        let spread = 0.015+0.09*r+0.045*bass
+        let seed = j*747796405+12345
+        for k in 0..256 {
+            seed = seed*1664525+1013904223
+            let u = (seed & 1023).to_f64()/512.0-1.0
+            let v = ((seed >> 10) & 1023).to_f64()/512.0-1.0
+            let z = (seed >> 20).to_f64()/2048.0-1.0
+            let radius = r+spread*u*u*u
+            let x = radius*ca-sa*0.12*v
+            let depth = radius*sa+ca*0.12*v
+            let perspective = scale/(1.0+depth*0.48)
+            let y = depth*0.24-x*0.18+z*z*z*spread+lift
+            let px = w.to_f64()*0.5+perspective*x
+            let py = h.to_f64()*0.5+perspective*y
+            if px >= 0.0 && py >= 0.0 && px < w.to_f64() && py < h.to_f64() {
+                let i = (py.to_u32()*w+px.to_u32()).to_u64()
+                let c = pixels[i]
+                let edge_x = px/w.to_f64()-0.5
+                let edge_y = py/h.to_f64()-0.5
+                let fx = 6.0*(1.0-4.0*edge_x*edge_x)
+                let fy = 6.0*(1.0-4.0*edge_y*edge_y)
+                let feather = density*(if fx < 1.0 { fx } else { 1.0 })*(if fy < 1.0 { fy } else { 1.0 })
+                let hot: u32 = if k < 3 { 45 } else { 0 }
+                let rr = (c & 255)+((red+hot).to_f64()*feather).to_u32()
+                let gg = ((c >> 8) & 255)+((green+hot).to_f64()*feather).to_u32()
+                let bb = ((c >> 16) & 255)+((blue+hot).to_f64()*feather).to_u32()
+                pixels[i] = 0xff000000 | sat(rr) | (sat(gg) << 8) | (sat(bb) << 16)
+            }
+        }
+    }
+    groups*256
+}
+
+priv fn sat(c: u32) -> u32 {
+    if c > 255 { 255 } else { c }
+}

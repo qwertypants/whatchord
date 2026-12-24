@@ -1,0 +1,103 @@
+namespace corona;
+
+priv fn disk_circle(mut b: [f64], i: u64, kind: f64, radius: f64, hue: f64, lightness: f64, alpha: f64) -> u64 {
+    b[i] = kind
+    b[i+1] = hue
+    b[i+2] = lightness
+    b[i+3] = alpha
+    b[i+4] = radius
+    b[i+5] = 0.0
+    b[i+6] = 0.0
+    i+7
+}
+
+pub fn disk(mut b: [f64], start: u64, t: f64, aspect: f64, power: f64, bass: f64, tension: f64, hue: f64, accent: f64, quality: f64) -> u64 {
+    let i = start
+    let scale = if aspect < 1.0 { aspect } else { 1.0 }
+    let tilt = -0.18 + 0.04*(t*0.17).sin()
+    let c = scale*tilt.cos()
+    let s = scale*tilt.sin()
+    let incline = 0.17 + 0.025*(t*0.23).sin() + 0.04*bass
+    let flux = 0.96 + 0.35*power
+    i = disk_circle(mut b,i,0.0,0.51*scale,hue,53.0,0.32*flux)
+    i = disk_circle(mut b,i,0.0,0.24*scale,accent,60.0,0.55*flux)
+
+    for side in 0..2 {
+        let side_x = if side == 0 { -0.23 } else { 0.23 }
+        let tint = if side == 0 { hue-28.0 } else { accent }
+        for l in 0..4 {
+            let a = l.to_f64()
+            i = disk_circle(mut b,i,0.0,(0.055+a*0.059)*scale,tint,57.0,flux*0.23)
+            b[i-2] = side_x*c
+            b[i-1] = side_x*s
+        }
+    }
+    // The far half makes two images. Draw the near half across the shadow last.
+    let strands: u32 = if quality < 0.5 { 56 } else { 112 }
+    let detail: u32 = if quality < 0.5 { 72 } else { 128 }
+    let exposure = if quality < 0.5 { 1.65 } else { 1.0 }
+    for layer in 0..3 {
+        if layer == 2 {
+            for ring in 0..20 {
+                let v = ring.to_f64()/20.0
+                i = disk_circle(mut b,i,-2.0,(0.11+0.033*v*v)*scale,hue+v*36.0,61.0,0.23*flux*(1.0-v))
+            }
+            i = disk_circle(mut b,i,-1.0,0.11*scale,hue,0.0,1.0)
+            i = disk_circle(mut b,i,-2.0,0.111*scale,accent,86.0,0.98)
+            i = disk_circle(mut b,i,-2.0,0.115*scale,hue,75.0,0.5)
+        }
+        for strand in 0..strands {
+            let f = strand.to_f64()
+            let u = f/strands.to_f64()
+            let seed = (f*78.71).sin()
+            let radius = 0.224 + 0.395*u*u + 0.009*seed
+            let orbit = 0.59*t + 0.28*(t*0.33-u*3.0).sin()
+            let temp = 1.0-u
+            let glow = strand%9 == 0
+            let strength = if layer == 1 { 0.91 } else { 1.0 }
+            let color = if seed > 0.36 { accent } else { hue }
+            let opacity = if glow { 0.068 } else { 0.25+0.13*seed }
+            b[i] = detail.to_f64()+1.0
+            b[i+1] = color + 27.0*seed - 38.0*temp
+            b[i+2] = 49.0 + 21.0*temp
+            b[i+3] = opacity*flux*strength*exposure*(0.19+temp)
+            b[i+4] = if glow { (0.013+0.017*u)*scale } else { (0.0011+0.0005*seed)*(0.45+scale*0.55) }
+            i = i+5
+            let path = i
+            for j in 0..detail+1 {
+                let p = j.to_f64()*3.14159265359/detail.to_f64()
+                // Concentrate samples where the far rays bend most sharply.
+                let a = if layer == 2 { p } else { -p-0.34*(2.0*p).sin() }
+                let phase = a-orbit+u*5.0
+                let spiral = (phase*3.0+seed).sin()
+                let ripple = (7.0*phase+u*14.0+spiral*2.0).cos()
+                let r = radius + 0.01*spiral + 0.002*ripple
+                let x = r*a.cos()
+                let z = r*a.sin()
+                let y = incline*z + (0.003+tension*0.006)*ripple*a.sin() + seed*0.004
+                // Thin-lens projection, one solution on either side of the core.
+                let sign = if layer == 0 { 1.0 } else { -1.0 }
+                let lens = if layer == 2 { 1.0 } else { 0.5+sign*(0.25+0.067*z*z/(r*(x*x+y*y))).sqrt() }
+                let k = if layer == 1 { lens*1.27 } else { lens }
+                b[i] = (c*x-s*y)*k
+                b[i+1] = (s*x+c*y)*k
+                i = i+2
+            }
+            // Hot spots follow their filament, moving fastest on the inner orbits.
+            let angle = t*0.21/radius + f*8.681
+            let front = angle.sin() > 0.0
+            if layer == 1 || (layer == 2) != front { continue }
+            let point = (0.5-0.5*angle.cos())*(detail.to_f64()-1.0)
+            let m = point.to_u64()
+            let blend = point-m.to_f64()
+            let q = path+2*m
+            let x0 = b[q]+(b[q+2]-b[q])*blend
+            let y0 = b[q+1]+(b[q+3]-b[q+1])*blend
+            let size = if glow { 0.016 } else { 0.0038+0.0018*seed }
+            i = disk_circle(mut b,i,0.0,size*scale,color,78.0,0.64*flux)
+            b[i-2] = x0
+            b[i-1] = y0
+        }
+    }
+    i
+}

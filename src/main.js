@@ -1,3 +1,4 @@
+import { createCorona } from './corona.js'
 import './style.css'
 import { gsap } from 'gsap'
 import { SplitText } from 'gsap/SplitText'
@@ -49,6 +50,7 @@ const ribbons = createNoteVisual(document.querySelector('#note-visual'), reduced
 let noteVisual = ribbons
 let ocean
 let afterimage
+let corona
 const sceneKey = 'whatchord.visualScene'
 const oceanThemeKey = 'whatchord.oceanTheme'
 try {
@@ -462,6 +464,9 @@ function showScene() {
       reducedMotion, oceanThemes[oceanTheme.value],
     )
     noteVisual = ocean
+  } else if (scene.value === 'corona') {
+    corona ??= createCorona(document.querySelector('#corona'), reducedMotion)
+    noteVisual = corona
   } else if (scene.value === 'afterimage') {
     afterimage ??= createAfterimage(document.querySelector('#afterimage'), reducedMotion)
     noteVisual = afterimage
@@ -624,7 +629,9 @@ function syncMidi(access) {
       onSilence: prefix => noteVisual?.clearVoices(prefix),
     })
     port.onmidimessage = event => {
-      if (!document.hidden) tracker.message(event.data, event.timeStamp)
+      if (document.hidden) return
+      noteVisual?.midi?.(event.data)
+      tracker.message(event.data, event.timeStamp)
     }
     midiInputs.set(id, { port, tracker })
   }

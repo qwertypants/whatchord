@@ -1,0 +1,8 @@
+Package {
+    name: "corona"
+    src: "."
+    entry: "corona.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["render", "dust"] }
+}
